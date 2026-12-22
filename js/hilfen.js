@@ -196,6 +196,16 @@ export function spanneLesbar(von, bis) {
   return `${FORMAT_TAG_MONAT.format(datumAusText(von))} – ${FORMAT_TAG_MONAT_JAHR.format(datumAusText(bis))}`;
 }
 
+// "10. – 14. Dez.", "29. Sept. – 3. Okt." oder "10. Dez.", mit Jahr, wenn es nicht das laufende ist.
+export function tageKurz(von, bis) {
+  const a = datumAusText(von);
+  const b = datumAusText(bis);
+  const jahr = b.getFullYear() === new Date().getFullYear() ? '' : ` ${b.getFullYear()}`;
+  const ende = `${FORMAT_TAG_MONAT.format(b)}${jahr}`;
+  if (von === bis) return ende;
+  return a.getMonth() === b.getMonth() ? `${a.getDate()}. – ${ende}` : `${FORMAT_TAG_MONAT.format(a)} – ${ende}`;
+}
+
 // Mischt eine Farbe mit Weiß (anteil 0 = Farbe, 1 = Weiß), für zarte Kalenderblöcke.
 export function aufhellen(hex, anteil) {
   const wert = hex.replace('#', '');

@@ -4,10 +4,11 @@ import { html, useState } from '../../bibliothek/preact-htm.js';
 import { Icon } from './icon.js';
 import { melde } from './fenster.js';
 import { oeffneAufgabe } from './aufgabe-blatt.js';
+import { Angaben, KartenPlus, Tupfer } from './karten-teile.js';
 import * as store from '../store.js';
 import * as aufgaben from '../aufgaben.js';
 import { beschreibeRegel } from '../regeln.js';
-import { tagLesbar, dauerLesbar } from '../hilfen.js';
+import { tagLesbar, tagImSatz, dauerLesbar } from '../hilfen.js';
 import { PRIORITAETEN } from '../typen.js';
 
 // zeigeDatum:  Plandatum in der Zeile nennen (in Listen, die nicht nach Tagen gruppiert sind)
@@ -46,32 +47,22 @@ export function AufgabeZeile({ aufgabe, zeigeDatum = false, zeigeListe = true, m
             ${aufgabe.icon && html`<${Icon} name=${aufgabe.icon} groesse=${18} />`}
             ${aufgabe.titel}
           </span>
-          <span class="aufgabe-meta">
-            ${aufgabe.prioritaet > 0 && html`
+          <${Angaben} teile=${[
+            aufgabe.prioritaet > 0 && html`
               <span class=${aufgabe.prioritaet === 3 ? 'warnung' : aufgabe.prioritaet === 2 ? 'mittel' : ''}>
-                <${Icon} name="flag" groesse=${14} /> ${PRIORITAETEN[aufgabe.prioritaet].name}
+                <${Icon} name="flag" groesse=${13} /> ${PRIORITAETEN[aufgabe.prioritaet].name}
               </span>
-            `}
-            ${zeigeDatum && aufgabe.plandatum && html`
-              <span class=${ueberfaellig ? 'warnung' : ''}><${Icon} name="calendar" groesse=${14} /> ${tagLesbar(aufgabe.plandatum)}</span>
-            `}
-            ${aufgabe.startzeit && aufgabe.plandatum && html`<span><${Icon} name="clock" groesse=${14} /> ${aufgabe.startzeit} Uhr</span>`}
-            ${aufgabe.dauerMin && html`<span><${Icon} name="timer" groesse=${14} /> ${dauerLesbar(aufgabe.dauerMin)}</span>`}
-            ${serie && html`<span><${Icon} name="repeat" groesse=${14} /> ${beschreibeRegel(serie.regel, serie.modus)}</span>`}
-            ${aufgabe.deadline && html`
-              <span class=${lage ? 'warnung' : ''}>
-                <${Icon} name="calendar-clock" groesse=${14} />
-                ${lage === 'vorbei' ? 'Deadline war' : 'Deadline'} ${tagLesbar(aufgabe.deadline)}
-              </span>
-            `}
-            ${hatNotiz && html`<span aria-label="Mit Notiz"><${Icon} name="text" groesse=${14} /></span>`}
-            ${zeigeListe && herkunft && html`
-              <span>
-                ${kategorie && html`<i class="farb-tupfer" style=${`background:${kategorie.farbe}`}></i>`}
-                ${herkunft}
-              </span>
-            `}
-          </span>
+            `,
+            zeigeDatum && aufgabe.plandatum && html`<span class=${ueberfaellig ? 'warnung' : ''}>${tagLesbar(aufgabe.plandatum)}</span>`,
+            aufgabe.startzeit && aufgabe.plandatum && `${aufgabe.startzeit} Uhr`,
+            aufgabe.dauerMin && dauerLesbar(aufgabe.dauerMin),
+            serie && beschreibeRegel(serie.regel, serie.modus),
+            aufgabe.deadline && html`
+              <span class=${lage ? 'warnung' : ''}>${lage === 'vorbei' ? 'Deadline war' : 'Deadline'} ${tagImSatz(aufgabe.deadline)}</span>
+            `,
+            hatNotiz && html`<span role="img" aria-label="Mit Notiz"><${Icon} name="text" groesse=${13} /></span>`,
+            zeigeListe && herkunft && html`<span>${kategorie && html`<${Tupfer} kategorie=${kategorie} />`}${herkunft}</span>`,
+          ]} />
         </button>
 
         <span class="aufgabe-neben">
@@ -110,20 +101,34 @@ export function AufgabeZeile({ aufgabe, zeigeDatum = false, zeigeListe = true, m
 }
 
 // Mehrere Aufgaben als Gruppe mit Überschrift.
+//   stand    – Text rechts im Kopf, zum Beispiel „7/11“ (sonst steht dort die Anzahl)
+//   plus     – { name, onKlick } kleines Plus im Kopf
+//   zuerst   – nur so viele Zeilen zeigen, „Alle … zeigen“ klappt den Rest auf (0 = immer alle)
 //   kopfLang – Merkmal für langes Drücken auf die Überschrift (Bereiche im Tab „Heute“)
-export function AufgabenGruppe({ titel, liste, warnung = false, leerText = null, kopfLang = null, ...optionen }) {
+export function AufgabenGruppe({ titel, liste, warnung = false, leerText = null, stand = null, plus = null, zuerst = 0, kopfLang = null, ...optionen }) {
+  const [alle, setAlle] = useState(false);
   if (!liste.length && !leerText) return null;
+  // Eine einzelne Zeile zu verstecken lohnt nicht, der Knopf wäre genauso hoch.
+  const kuerzbar = zuerst > 0 && liste.length > zuerst + 1;
+  const sichtbar = kuerzbar && !alle ? liste.slice(0, zuerst) : liste;
+  const zahl = liste.length > 0 && html`<span>${stand || liste.length}</span>`;
   return html`
     <section class="abschnitt">
       <div class="abschnitt-kopf" data-lang=${kopfLang}>
         <h2 class=${warnung ? 'warnung' : ''}>${titel}</h2>
-        ${liste.length > 0 && html`<span>${liste.length}</span>`}
+        ${plus ? html`<span class="kopf-rechts">${zahl}<${KartenPlus} ...${plus} /></span>` : zahl}
       </div>
       ${liste.length ? html`
         <ul class="gruppe">
-          ${liste.map((a) => html`<${AufgabeZeile} key=${a.id} aufgabe=${a} ...${optionen} />`)}
+          ${sichtbar.map((a) => html`<${AufgabeZeile} key=${a.id} aufgabe=${a} ...${optionen} />`)}
         </ul>
       ` : html`<div class="gruppe"><p class="leer-zeile">${leerText}</p></div>`}
+      ${kuerzbar && html`
+        <button class="karte-mehr" type="button" aria-expanded=${alle} onClick=${() => setAlle(!alle)}>
+          ${alle ? 'Weniger zeigen' : `Alle ${liste.length} zeigen`}
+          <${Icon} name=${alle ? 'chevron-up' : 'chevron-down'} groesse=${16} />
+        </button>
+      `}
     </section>
   `;
 }

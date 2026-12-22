@@ -62,10 +62,12 @@ export function PinEingabe({ titel, hinweis, pruefe }) {
 }
 
 // Steht anstelle einer gesperrten Notiz, bis die PIN eingegeben ist.
-export function PinSperre() {
+//   kopf – Kopf der Notiz mit Zurück-Pfeil und Titel
+export function PinSperre({ kopf }) {
   const [vergessen, setVergessen] = useState(false);
   return html`
-    <div class="seite">
+    <div class="seite karten">
+      ${kopf}
       <section class="pin-sperre">
         <span class="leer-icon"><${Icon} name="lock" groesse=${26} strich=${1.5} /></span>
         <${PinEingabe} titel="PIN eingeben" hinweis="Diese Notiz ist gesperrt."

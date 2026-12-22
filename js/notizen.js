@@ -31,11 +31,23 @@ export function elternVon(notiz) {
   return vorhanden(notiz.elternId);
 }
 
+// Wann sich zuletzt etwas getan hat. Beim Tracker zählt auch ein neuer oder geänderter Messwert.
+export function letzteAenderung(notiz) {
+  if (notiz.art !== 'tracker') return notiz.geaendertAm;
+  return messwerte(notiz).reduce((zuletzt, m) => (m.geaendertAm > zuletzt ? m.geaendertAm : zuletzt), notiz.geaendertAm);
+}
+
+// Zuletzt geänderte zuerst.
+export function nachAenderung(liste) {
+  return liste
+    .map((notiz) => ({ notiz, stand: letzteAenderung(notiz) }))
+    .sort((a, b) => (a.stand < b.stand ? 1 : -1))
+    .map((e) => e.notiz);
+}
+
 // Notizen der ersten Ebene, zuletzt geänderte zuerst.
 export function oberste() {
-  return alle()
-    .filter((n) => !elternVon(n))
-    .sort((a, b) => (a.geaendertAm < b.geaendertAm ? 1 : -1));
+  return nachAenderung(alle().filter((n) => !elternVon(n)));
 }
 
 export function kinderVon(notiz) {

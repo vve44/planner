@@ -2,6 +2,7 @@
 
 import { html, useState, useEffect, useRef } from '../../bibliothek/preact-htm.js';
 import { Icon } from '../bausteine/icon.js';
+import { Angaben } from '../bausteine/karten-teile.js';
 import { Blatt, melde, waehle } from '../bausteine/fenster.js';
 import { loescheAufgabe } from '../bausteine/loeschen.js';
 import { oeffneAufgabe } from '../bausteine/aufgabe-blatt.js';
@@ -10,6 +11,7 @@ import * as store from '../store.js';
 import * as aufgaben from '../aufgaben.js';
 import * as kanban from '../kanban.js';
 import { tagLesbar } from '../hilfen.js';
+import { PRIORITAETEN } from '../typen.js';
 
 const ERLEDIGT_ZEIGEN = 20; // so viele erledigte Karten zeigt die Erledigt-Spalte zunächst
 
@@ -45,13 +47,13 @@ function Karte({ aufgabe, projekt, spalte }) {
       </button>
       <button class="k-text" type="button" aria-label=${`${aufgabe.titel} öffnen`} onClick=${() => oeffneAufgabe({ id: aufgabe.id })}>
         <strong>${aufgabe.titel}</strong>
-        ${(aufgabe.plandatum || unter.gesamt > 0 || aufgabe.prioritaet > 1) && html`
-          <span class="k-meta">
-            ${aufgabe.prioritaet > 1 && html`<span class=${aufgabe.prioritaet === 3 ? 'warnung' : 'mittel'}><${Icon} name="flag" groesse=${13} /></span>`}
-            ${aufgabe.plandatum && html`<span class=${ueberfaellig ? 'warnung' : ''}><${Icon} name="calendar" groesse=${13} /> ${tagLesbar(aufgabe.plandatum)}</span>`}
-            ${unter.gesamt > 0 && html`<span><${Icon} name="list-checks" groesse=${13} /> ${unter.erledigt}/${unter.gesamt}</span>`}
-          </span>
-        `}
+        <${Angaben} teile=${[
+          aufgabe.prioritaet > 1 && html`
+            <span class=${aufgabe.prioritaet === 3 ? 'warnung' : 'mittel'}><${Icon} name="flag" groesse=${12} /> ${PRIORITAETEN[aufgabe.prioritaet].name}</span>
+          `,
+          aufgabe.plandatum && html`<span class=${ueberfaellig ? 'warnung' : ''}>${tagLesbar(aufgabe.plandatum)}</span>`,
+          unter.gesamt > 0 && `${unter.erledigt}/${unter.gesamt} Unteraufgaben`,
+        ]} />
       </button>
       <button class="k-mehr" type="button" aria-label=${`Menü zu ${aufgabe.titel}: verschieben, bearbeiten, löschen`} onClick=${menue}>
         <${Icon} name="ellipsis" groesse=${18} />

@@ -1,6 +1,7 @@
 // Karten im Board mit dem Finger (oder der Maus) verschieben.
 // Finger kurz auf der Karte halten, dann ziehen. Dem Finger folgt ein kleines Schild mit dem
-// Titel. Eine Linie zeigt, wo die Karte landet. Am Rand rollt das Board weiter.
+// Titel. Die Spalte unter dem Finger bekommt einen schwarzen Rand, eine Linie zeigt, wo die Karte landet.
+// Am Rand rollt das Board weiter.
 //
 //   wurzel      – das Element des Boards
 //   onAblegen   – (aufgabeId, spalteId, index) index zählt ohne die gezogene Karte
@@ -51,8 +52,11 @@ export function richteKartenZiehenEin(wurzel, onAblegen) {
     zug.ziel = ziel;
     raeumeMarken();
     if (!ziel) return;
-    if (ziel.erledigt) ziel.spalte.classList.add('ablage-ziel');
-    else if (ziel.davor) ziel.davor.classList.add('einfuegen-davor');
+    // Die Spalte unter dem Finger bekommt einen Rand, eine Linie zeigt die Stelle darin.
+    // Die Erledigt-Spalte sortiert selbst nach der Zeit, dort gibt es keine Linie.
+    ziel.spalte.classList.add('ablage-ziel');
+    if (ziel.erledigt) return;
+    if (ziel.davor) ziel.davor.classList.add('einfuegen-davor');
     else ziel.liste.classList.add('einfuegen-ende');
   }
 

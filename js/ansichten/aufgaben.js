@@ -1,10 +1,12 @@
 // Aufgaben: die Übersicht nach Tagen ("Geplant"), alle Projekte und Listen ("Listen")
 // und die Ansicht einer einzelnen Liste samt Merkliste. Listen lassen sich auch als Board zeigen.
+// Seit 10.4.0 im Dashboard-Look: Karten mit Titel, Anzahl und kleinem Plus, Listen als Kacheln.
 
-import { html, useState } from '../../bibliothek/preact-htm.js';
+import { html, useState, useRef } from '../../bibliothek/preact-htm.js';
 import { Icon } from '../bausteine/icon.js';
 import { IconWahl } from '../bausteine/icon-wahl.js';
-import { Blatt, melde, waehle, oeffneBlatt } from '../bausteine/fenster.js';
+import { SeitenKopf, Tupfer } from '../bausteine/karten-teile.js';
+import { Blatt, oeffneBlatt } from '../bausteine/fenster.js';
 import { loescheProjekt } from '../bausteine/loeschen.js';
 import { registriere } from '../bausteine/lang-druck.js';
 import { AufgabeZeile, AufgabenGruppe } from '../bausteine/aufgabe-zeile.js';
@@ -16,6 +18,9 @@ import { heute, plusTage } from '../hilfen.js';
 import * as kanban from '../kanban.js';
 import { Board } from './kanban.js';
 
+const OHNE_DATUM_ZUERST = 5;  // so viele Aufgaben zeigt die Karte „Ohne Datum“ zunächst
+const KACHEL_VORSCHAU = 2;    // so viele Aufgaben stehen in der Kachel einer Liste
+
 // Merkt sich, welche der beiden Ansichten zuletzt offen war.
 let gemerkteAnsicht = 'geplant';
 
@@ -25,8 +30,9 @@ export function Aufgaben() {
   const wechsle = (neu) => { gemerkteAnsicht = neu; setAnsicht(neu); };
 
   return html`
-    <div class="seite">
-      <div class="wahl" role="group" aria-label="Ansicht">
+    <div class="seite karten">
+      <h1 class="versteckt">Aufgaben</h1>
+      <div class="wahl schmal" role="group" aria-label="Ansicht">
         <button type="button" class=${ansicht === 'geplant' ? 'aktiv' : ''} aria-pressed=${ansicht === 'geplant'} onClick=${() => wechsle('geplant')}>Geplant</button>
         <button type="button" class=${ansicht === 'listen' ? 'aktiv' : ''} aria-pressed=${ansicht === 'listen'} onClick=${() => wechsle('listen')}>Listen</button>
       </div>
@@ -55,6 +61,8 @@ function Geplant() {
   const frueherErledigt = aufgaben.sortiereErledigte(alle.filter((a) => a.erledigtAm && !aufgaben.heuteErledigt(a)));
 
   const leer = !alle.filter((a) => !merk || a.projektId !== merk.id).length;
+  // Das kleine Plus einer Karte legt die Aufgabe gleich für diesen Tag an.
+  const plus = (name, plandatum) => ({ name: `Aufgabe ${name} anlegen`, onKlick: () => oeffneAufgabe({ vorgaben: { plandatum } }) });
 
   return html`
     ${leer ? html`
@@ -68,23 +76,24 @@ function Geplant() {
       </section>
     ` : html`
       <${AufgabenGruppe} titel="Überfällig" liste=${ueberfaellig} warnung=${true} zeigeDatum=${true} mitMorgen=${true} />
-      <${AufgabenGruppe} titel="Heute" liste=${[...fuerHeute, ...heuteGeschafft]} mitMorgen=${true} leerText="Für heute ist nichts geplant." />
-      <${AufgabenGruppe} titel="Morgen" liste=${fuerMorgen} />
+      <${AufgabenGruppe} titel="Heute" liste=${[...fuerHeute, ...heuteGeschafft]} mitMorgen=${true} leerText="Für heute ist nichts geplant."
+        stand=${`${heuteGeschafft.length}/${fuerHeute.length + heuteGeschafft.length}`} plus=${plus('für heute', tag)} />
+      <${AufgabenGruppe} titel="Morgen" liste=${fuerMorgen} leerText="Für morgen ist nichts geplant." plus=${plus('für morgen', morgen)} />
       <${AufgabenGruppe} titel="Später" liste=${spaeter} zeigeDatum=${true} />
-      <${AufgabenGruppe} titel="Ohne Datum" liste=${ohneDatum} />
+      <${AufgabenGruppe} titel="Ohne Datum" liste=${ohneDatum} zuerst=${OHNE_DATUM_ZUERST} plus=${plus('ohne Datum', null)} />
 
       ${frueherErledigt.length > 0 && html`
-        <section class="abschnitt">
-          <button class="knopf-text" type="button" aria-expanded=${zeigeErledigte} onClick=${() => setZeigeErledigte(!zeigeErledigte)}>
-            <${Icon} name=${zeigeErledigte ? 'chevron-up' : 'chevron-down'} groesse=${18} />
-            ${zeigeErledigte ? 'Früher Erledigtes ausblenden' : `Früher Erledigtes zeigen (${frueherErledigt.length})`}
-          </button>
-          ${zeigeErledigte && html`
+        <button class="pille-weiss" type="button" aria-expanded=${zeigeErledigte} onClick=${() => setZeigeErledigte(!zeigeErledigte)}>
+          ${zeigeErledigte ? 'Früher Erledigtes ausblenden' : `Früher Erledigtes zeigen (${frueherErledigt.length})`}
+          <${Icon} name=${zeigeErledigte ? 'chevron-up' : 'chevron-down'} groesse=${16} />
+        </button>
+        ${zeigeErledigte && html`
+          <section class="abschnitt">
             <ul class="gruppe">
               ${frueherErledigt.slice(0, 100).map((a) => html`<${AufgabeZeile} key=${a.id} aufgabe=${a} zeigeDatum=${true} />`)}
             </ul>
-          `}
-        </section>
+          </section>
+        `}
       `}
 
       <button class="knopf-plus" type="button" aria-label="Aufgabe anlegen"
@@ -95,21 +104,38 @@ function Geplant() {
   `;
 }
 
-// ---------- Listen: Merkliste, Projekte und Listen nach Kategorie ----------
+// ---------- Listen: eine Kachel je Liste ----------
 
-function offeneIn(projektId) {
-  return aufgaben.alleAufgaben().filter((a) => a.projektId === projektId && !a.erledigtAm).length;
+function aufgabenIn(projekt) {
+  return aufgaben.alleAufgaben().filter((a) => a.projektId === projekt.id);
 }
 
-function ListenZeile({ projekt }) {
-  const anzahl = offeneIn(projekt.id);
+function kategorieDer(projekt) {
+  const kategorie = projekt.kategorieId ? store.hole(projekt.kategorieId) : null;
+  return kategorie && !kategorie.geloeschtAm ? kategorie : null;
+}
+
+// Kachel: Icon in der Farbe der Kategorie, Zahl der offenen Aufgaben, Name, Kategorie, die nächsten Aufgaben.
+function ListenKachel({ projekt }) {
+  const eigene = aufgabenIn(projekt);
+  const offene = aufgaben.sortiere(eigene.filter((a) => !a.erledigtAm));
+  const kategorie = kategorieDer(projekt);
+  const unterzeile = kategorie ? kategorie.name : projekt.istMerkliste ? 'Dinge ohne Termin' : 'Ohne Kategorie';
+  const vorschau = offene.length
+    ? offene.slice(0, KACHEL_VORSCHAU).map((a) => a.titel)
+    : [eigene.length ? 'Alles erledigt' : 'Noch leer'];
   return html`
-    <li class="zeile" data-lang=${projekt.istMerkliste ? null : `projekt:${projekt.id}`}>
-      <button class="zeile-haupt" type="button" onClick=${() => geheZu(projekt.istMerkliste ? 'merkliste' : `liste/${projekt.id}`)}>
-        <span class="listen-icon"><${Icon} name=${projekt.icon || 'list'} groesse=${20} /></span>
-        <span class="zeile-text"><strong>${projekt.name}</strong></span>
-        <span class="zeile-zahl">${anzahl || ''}</span>
-        <${Icon} name="chevron-right" groesse=${18} klasse="zeile-pfeil" />
+    <li data-lang=${projekt.istMerkliste ? null : `projekt:${projekt.id}`}>
+      <button class="l-kachel" type="button" style=${kategorie ? `--k:${kategorie.farbe}` : null}
+        aria-label=${`${projekt.name}, ${unterzeile}, ${offene.length} offen`}
+        onClick=${() => geheZu(projekt.istMerkliste ? 'merkliste' : `liste/${projekt.id}`)}>
+        <span class="l-kachel-kopf">
+          <span class="l-icon"><${Icon} name=${projekt.icon || 'list'} groesse=${19} /></span>
+          ${offene.length > 0 && html`<b>${offene.length}</b>`}
+        </span>
+        <strong>${projekt.name}</strong>
+        <span class="l-kachel-kategorie">${kategorie && html`<${Tupfer} kategorie=${kategorie} />`}${unterzeile}</span>
+        <span class="l-kachel-vorschau">${vorschau.map((titel, i) => html`<span key=${i}>${titel}</span>`)}</span>
       </button>
     </li>
   `;
@@ -121,40 +147,26 @@ function Listen() {
   const alle = aufgaben.projekte();
   const kategorien = store.liste('kategorie').sort((a, b) => a.reihenfolge - b.reihenfolge);
   const bekannte = new Set(kategorien.map((k) => k.id));
-  const ohneKategorie = alle.filter((p) => !p.kategorieId || !bekannte.has(p.kategorieId));
+  // Zuerst die Merkliste, dann nach Kategorie, zuletzt was keine Kategorie hat.
+  const geordnet = [
+    ...(merk ? [merk] : []),
+    ...kategorien.flatMap((k) => alle.filter((p) => p.kategorieId === k.id)),
+    ...alle.filter((p) => !p.kategorieId || !bekannte.has(p.kategorieId)),
+  ];
 
   return html`
-    ${merk && html`<ul class="gruppe"><${ListenZeile} projekt=${merk} /></ul>`}
-
-    ${kategorien.map((k) => {
-      const eigene = alle.filter((p) => p.kategorieId === k.id);
-      if (!eigene.length) return null;
-      return html`
-        <section class="abschnitt" key=${k.id}>
-          <div class="abschnitt-kopf">
-            <h2><i class="farb-tupfer" style=${`display:inline-block;margin-right:8px;background:${k.farbe}`}></i>${k.name}</h2>
-          </div>
-          <ul class="gruppe">${eigene.map((p) => html`<${ListenZeile} key=${p.id} projekt=${p} />`)}</ul>
-        </section>
-      `;
-    })}
-
-    ${ohneKategorie.length > 0 && html`
-      <section class="abschnitt">
-        <div class="abschnitt-kopf"><h2>Ohne Kategorie</h2></div>
-        <ul class="gruppe">${ohneKategorie.map((p) => html`<${ListenZeile} key=${p.id} projekt=${p} />`)}</ul>
-      </section>
-    `}
+    <ul class="l-kacheln">
+      ${geordnet.map((p) => html`<${ListenKachel} key=${p.id} projekt=${p} />`)}
+      <li key="neu">
+        <button class="gestrichelt" type="button" onClick=${() => setNeu(true)}><${Icon} name="plus" groesse=${19} /> Neue Liste</button>
+      </li>
+    </ul>
 
     ${!alle.length && html`
-      <p class="text-leise">
+      <p class="text-leise seite-text">
         Projekte und Listen bündeln Aufgaben, zum Beispiel „Umzug“ oder „Einkauf“. Jede Liste kann zu einer Kategorie gehören.
       </p>
     `}
-
-    <button class="knopf leise breit" type="button" onClick=${() => setNeu(true)}>
-      <${Icon} name="plus" groesse=${20} /> Projekt oder Liste anlegen
-    </button>
 
     ${neu && html`<${ProjektBlatt} onSchliessen=${() => setNeu(false)} />`}
   `;
@@ -162,7 +174,7 @@ function Listen() {
 
 // ---------- Eine einzelne Liste ----------
 
-export function Liste({ teil }) {
+export function Liste({ teil, zurueck }) {
   useDaten();
   const projekt = teil ? store.hole(teil) : null;
   if (!projekt || projekt.geloeschtAm || projekt.typ !== 'projekt') {
@@ -175,51 +187,63 @@ export function Liste({ teil }) {
       </div>
     `;
   }
-  return html`<${ListenInhalt} projekt=${projekt} />`;
+  return html`<${ListenInhalt} key=${projekt.id} projekt=${projekt} zurueck=${zurueck} />`;
 }
 
-export function Merkliste() {
+export function Merkliste({ zurueck }) {
   useDaten();
   const projekt = aufgaben.merkliste();
   if (!projekt) return null;
-  return html`<${ListenInhalt} projekt=${projekt} />`;
+  return html`<${ListenInhalt} projekt=${projekt} zurueck=${zurueck} />`;
 }
 
-function ListenInhalt({ projekt }) {
+// Kopf der Seite: zurück, Name, darunter Kategorie und Stand, rechts „Bearbeiten“ (nicht bei der Merkliste)
+function ListenKopf({ projekt, zurueck, offen, erledigt, onBearbeiten }) {
+  const kategorie = kategorieDer(projekt);
+  return html`
+    <${SeitenKopf} titel=${projekt.name} zurueck=${zurueck} angaben=${[
+      kategorie && html`<${Tupfer} kategorie=${kategorie} />${kategorie.name}`,
+      offen ? `${offen} offen` : erledigt ? 'Alles erledigt' : 'Noch leer',
+      offen > 0 && erledigt > 0 && `${erledigt} erledigt`,
+    ]}>
+      ${onBearbeiten && html`<button class="pille-weiss" type="button" onClick=${onBearbeiten}>Bearbeiten</button>`}
+    <//>
+  `;
+}
+
+function ListenInhalt({ projekt, zurueck }) {
   const [bearbeiten, setBearbeiten] = useState(false);
   const [zeigeErledigte, setZeigeErledigte] = useState(false);
   const [entwurf, setEntwurf] = useState('');
+  const feld = useRef(null);
 
-  const eigene = aufgaben.alleAufgaben().filter((a) => a.projektId === projekt.id);
+  const eigene = aufgabenIn(projekt);
   const offene = aufgaben.sortiere(eigene.filter((a) => !a.erledigtAm));
   const erledigte = aufgaben.sortiereErledigte(eigene.filter((a) => a.erledigtAm));
-  const kategorie = projekt.kategorieId ? store.hole(projekt.kategorieId) : null;
-  const kategorieDa = kategorie && !kategorie.geloeschtAm;
 
+  // Nach dem Hinzufügen bleibt das Feld aktiv, damit man gleich den nächsten Eintrag tippen kann.
   const schnellHinzu = (e) => {
     e.preventDefault();
     const titel = entwurf.trim();
-    if (!titel) return;
-    aufgaben.neueAufgabe({ titel, projektId: projekt.id }, null);
-    setEntwurf('');
+    if (titel) {
+      aufgaben.neueAufgabe({ titel, projektId: projekt.id }, null);
+      setEntwurf('');
+    }
+    if (feld.current) feld.current.focus();
   };
 
-  const ansicht = kanban.ansichtVon(projekt);
+  const ansicht = projekt.istMerkliste ? 'liste' : kanban.ansichtVon(projekt);
   const kopf = html`
-    <div class="leiste">
-      <p class="text-leise">
-        ${kategorieDa
-          ? html`<i class="farb-tupfer" style=${`display:inline-block;margin-right:8px;background:${kategorie.farbe}`}></i>${kategorie.name}`
-          : 'Ohne Kategorie'}
-      </p>
-      <button class="knopf-text" type="button" onClick=${() => setBearbeiten(true)}>Bearbeiten</button>
-    </div>
-    <div class="wahl" role="group" aria-label="Ansicht der Liste">
-      <button type="button" class=${ansicht === 'liste' ? 'aktiv' : ''} aria-pressed=${ansicht === 'liste'}
-        onClick=${() => store.aendern(projekt.id, { ansicht: 'liste' })}>Liste</button>
-      <button type="button" class=${ansicht === 'board' ? 'aktiv' : ''} aria-pressed=${ansicht === 'board'}
-        onClick=${() => store.aendern(projekt.id, { ansicht: 'board' })}>Board</button>
-    </div>
+    <${ListenKopf} projekt=${projekt} zurueck=${zurueck} offen=${offene.length} erledigt=${erledigte.length}
+      onBearbeiten=${projekt.istMerkliste ? null : () => setBearbeiten(true)} />
+    ${!projekt.istMerkliste && html`
+      <div class="wahl schmal" role="group" aria-label="Ansicht der Liste">
+        <button type="button" class=${ansicht === 'liste' ? 'aktiv' : ''} aria-pressed=${ansicht === 'liste'}
+          onClick=${() => store.aendern(projekt.id, { ansicht: 'liste' })}>Liste</button>
+        <button type="button" class=${ansicht === 'board' ? 'aktiv' : ''} aria-pressed=${ansicht === 'board'}
+          onClick=${() => store.aendern(projekt.id, { ansicht: 'board' })}>Board</button>
+      </div>
+    `}
   `;
 
   // Als Board: Kopf fest, darunter die Spalten. Die Seite selbst scrollt dann nicht.
@@ -234,42 +258,42 @@ function ListenInhalt({ projekt }) {
   }
 
   return html`
-    <div class="seite">
-      ${projekt.istMerkliste ? html`
-        <form class="schnell-eingabe" onSubmit=${schnellHinzu}>
-          <input class="feld" type="text" maxlength="200" enterkeyhint="done" aria-label="Neuer Eintrag"
-            placeholder="Woran willst du denken?" value=${entwurf} onInput=${(e) => setEntwurf(e.target.value)} />
-          <button class="knopf" type="submit" aria-label="Eintrag hinzufügen"><${Icon} name="plus" /></button>
-        </form>
-      ` : kopf}
+    <div class="seite karten">
+      ${kopf}
 
-      ${offene.length ? html`
-        <ul class="gruppe">
-          ${offene.map((a) => html`<${AufgabeZeile} key=${a.id} aufgabe=${a} zeigeDatum=${true} zeigeListe=${false} />`)}
-        </ul>
-      ` : html`
-        <div class="gruppe">
+      <section class="abschnitt">
+        <form class="eingabe-zeile" onSubmit=${schnellHinzu}>
+          <input ref=${feld} type="text" maxlength="200" enterkeyhint="enter"
+            aria-label=${projekt.istMerkliste ? 'Neuer Eintrag' : `Neue Aufgabe in „${projekt.name}“`}
+            placeholder=${projekt.istMerkliste ? 'Woran willst du denken?' : 'Neue Aufgabe'}
+            value=${entwurf} onInput=${(e) => setEntwurf(e.target.value)} />
+          <button type="submit" aria-label="Hinzufügen"><${Icon} name="plus" groesse=${19} /></button>
+        </form>
+
+        ${offene.length ? html`
+          <ul class="gruppe">
+            ${offene.map((a) => html`<${AufgabeZeile} key=${a.id} aufgabe=${a} zeigeDatum=${true} zeigeListe=${false} />`)}
+          </ul>
+        ` : html`
           <p class="leer-zeile">
             ${projekt.istMerkliste
               ? 'Die Merkliste ist leer. Hier sammelst du Dinge ohne Termin, an die du denken willst.'
               : erledigte.length ? 'Alles erledigt.' : 'Noch keine Aufgaben in dieser Liste.'}
           </p>
-        </div>
-      `}
+        `}
 
-      ${erledigte.length > 0 && html`
-        <section class="abschnitt">
-          <button class="knopf-text" type="button" aria-expanded=${zeigeErledigte} onClick=${() => setZeigeErledigte(!zeigeErledigte)}>
-            <${Icon} name=${zeigeErledigte ? 'chevron-up' : 'chevron-down'} groesse=${18} />
+        ${erledigte.length > 0 && html`
+          <button class="karte-mehr" type="button" aria-expanded=${zeigeErledigte} onClick=${() => setZeigeErledigte(!zeigeErledigte)}>
             ${zeigeErledigte ? 'Erledigtes ausblenden' : `Erledigtes zeigen (${erledigte.length})`}
+            <${Icon} name=${zeigeErledigte ? 'chevron-up' : 'chevron-down'} groesse=${16} />
           </button>
           ${zeigeErledigte && html`
             <ul class="gruppe">
               ${erledigte.slice(0, 100).map((a) => html`<${AufgabeZeile} key=${a.id} aufgabe=${a} zeigeListe=${false} />`)}
             </ul>
           `}
-        </section>
-      `}
+        `}
+      </section>
 
       <button class="knopf-plus" type="button" aria-label=${`Aufgabe in „${projekt.name}“ anlegen`}
         onClick=${() => oeffneAufgabe({ vorgaben: { projektId: projekt.id } })}>

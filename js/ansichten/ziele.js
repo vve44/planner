@@ -1,72 +1,96 @@
-// Langfristige Ziele: Liste aller Ziele und je Ziel eine Seite mit Fortschritt
-// und den verknüpften Listen, Aufgaben und Habits.
+// Langfristige Ziele (seit 10.8.0 im Dashboard-Look): alle Ziele als Kacheln mit Ring und je Ziel
+// eine Seite mit Fortschritt und den verknüpften Listen, Aufgaben und Habits.
 
 import { html, useState } from '../../bibliothek/preact-htm.js';
 import { Icon } from '../bausteine/icon.js';
-import { Blatt, melde, frage, oeffneBlatt } from '../bausteine/fenster.js';
+import { Blatt, melde, waehle, oeffneBlatt } from '../bausteine/fenster.js';
 import { loescheZiel } from '../bausteine/loeschen.js';
 import { registriere } from '../bausteine/lang-druck.js';
+import { Angaben, SeitenKopf, Tupfer } from '../bausteine/karten-teile.js';
 import { AufgabeZeile } from '../bausteine/aufgabe-zeile.js';
 import { oeffneAufgabe } from '../bausteine/aufgabe-blatt.js';
 import { useDaten, geheZu } from '../haken.js';
 import * as store from '../store.js';
 import * as ziele from '../ziele.js';
+import { prozent } from '../tagesfortschritt.js';
 import * as aufgaben from '../aufgaben.js';
 import * as habits from '../habits.js';
-import { tagLesbar } from '../hilfen.js';
+import { datumAusText, datumKurz, datumLokal, tagImSatz, tagLesbar } from '../hilfen.js';
 
-function kategorieVon(ziel) {
-  const k = ziel.kategorieId ? store.hole(ziel.kategorieId) : null;
+function kategorieVon(datensatz) {
+  const k = datensatz.kategorieId ? store.hole(datensatz.kategorieId) : null;
   return k && !k.geloeschtAm ? k : null;
 }
 
-function Balken({ anteil }) {
-  return html`<div class="ziel-balken" aria-hidden="true"><i style=${`width:${Math.round(anteil * 100)}%`}></i></div>`;
-}
+// „heute“, „gestern“, „am Do., 3.12.“
+const erreichtWann = (ziel) => tagImSatz(datumLokal(new Date(ziel.erreichtAm)));
+const satzanfang = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
-function standText(f) {
-  if (!f.gesamt) return 'Noch keine Aufgaben verknüpft';
-  return `${f.erledigt} von ${f.gesamt} ${f.gesamt === 1 ? 'Aufgabe' : 'Aufgaben'} erledigt`;
+// Ring mit dem Anteil erledigter Aufgaben, in der Mitte die Prozente.
+// Erreichte Ziele haben einen vollen Ring mit Haken.
+function Ring({ ziel, f, gross = false }) {
+  const groesse = gross ? 116 : 58;
+  const dicke = gross ? 11 : 6;
+  const mitte = groesse / 2;
+  const r = mitte - dicke / 2;
+  const umfang = 2 * Math.PI * r;
+  const anteil = ziel.erreichtAm ? 1 : f.anteil;
+  const kreis = (mehr) => html`<circle cx=${mitte} cy=${mitte} r=${r} fill="none" stroke-width=${dicke} ...${mehr} />`;
+  return html`
+    <span class=${`z-ring ${gross ? 'gross' : ''}`}>
+      <svg width=${groesse} height=${groesse} viewBox=${`0 0 ${groesse} ${groesse}`} aria-hidden="true">
+        ${kreis({ class: 'z-spur' })}
+        ${anteil > 0 && kreis({
+          class: 'z-wert',
+          'stroke-linecap': 'round',
+          'stroke-dasharray': `${umfang * anteil} ${umfang}`,
+          transform: `rotate(-90 ${mitte} ${mitte})`,
+        })}
+      </svg>
+      ${ziel.erreichtAm
+        ? html`<${Icon} name="check" groesse=${gross ? 46 : 24} strich=${2.2} />`
+        : html`<b>${f.gesamt ? html`${prozent(f.erledigt, f.gesamt)}<small>%</small>` : '–'}</b>`}
+    </span>
+  `;
 }
 
 // ---------- Alle Ziele ----------
 
-function ZielKarte({ ziel }) {
+function ZielKachel({ ziel }) {
   const f = ziele.fortschritt(ziel);
   const kategorie = kategorieVon(ziel);
-  const frist = ziele.fristText(ziel);
   const anzahlHabits = ziele.habitsVon(ziel).length;
+  const rest = ziele.restText(ziel);
+  let stand = `${f.erledigt} von ${f.gesamt}`;
+  if (!f.gesamt) stand = anzahlHabits ? `${anzahlHabits} ${anzahlHabits === 1 ? 'Habit' : 'Habits'}` : 'Noch leer';
+  if (ziel.erreichtAm) stand = `${satzanfang(erreichtWann(ziel))} erreicht`;
   return html`
     <li data-lang=${`ziel:${ziel.id}`}>
-      <button class=${`ziel-karte ${ziel.erreichtAm ? 'erreicht' : ''}`} type="button" onClick=${() => geheZu(`ziel/${ziel.id}`)}>
-        <span class="ziel-kopf">
-          <strong>
-            ${ziel.erreichtAm && html`<${Icon} name="circle-check" groesse=${18} />`}
-            ${ziel.titel}
-          </strong>
-          <span class="ziel-prozent">${f.gesamt ? `${Math.round(f.anteil * 100)} %` : ''}</span>
-        </span>
-        <${Balken} anteil=${f.anteil} />
-        <span class="ziel-meta">
-          ${kategorie && html`<span><i class="farb-tupfer" style=${`background:${kategorie.farbe}`}></i>${kategorie.name}</span>`}
-          <span>${standText(f)}</span>
-          ${anzahlHabits > 0 && html`<span>${anzahlHabits} ${anzahlHabits === 1 ? 'Habit' : 'Habits'}</span>`}
-          ${frist && html`<span class=${ziele.istUeberfaellig(ziel) ? 'warnung' : ''}>${frist}</span>`}
-        </span>
+      <button class="l-kachel z-kachel" type="button" onClick=${() => geheZu(`ziel/${ziel.id}`)}>
+        <${Ring} ziel=${ziel} f=${f} />
+        <strong>${ziel.titel}</strong>
+        ${kategorie && html`<span class="l-kachel-kategorie"><${Tupfer} kategorie=${kategorie} />${kategorie.name}</span>`}
+        <span class="z-fuss"><span>
+          <span>${stand}</span>
+          ${rest && html`<span class=${ziele.istUeberfaellig(ziel) ? 'warnung' : ''}>${rest}</span>`}
+        </span></span>
       </button>
     </li>
   `;
 }
 
-export function Ziele() {
+export function Ziele({ zurueck }) {
   useDaten();
   const [neu, setNeu] = useState(false);
   const liste = ziele.alle();
   const offene = liste.filter((z) => !z.erreichtAm);
-  const erreichte = liste.filter((z) => z.erreichtAm);
+  const erreichte = liste.filter((z) => z.erreichtAm).sort((a, b) => (a.erreichtAm < b.erreichtAm ? 1 : -1));
+  const kacheln = (auswahl) => html`<ul class="l-kacheln">${auswahl.map((z) => html`<${ZielKachel} key=${z.id} ziel=${z} />`)}</ul>`;
 
   return html`
-    <div class="seite">
+    <div class="seite karten">
+      <${SeitenKopf} titel="Ziele" zurueck=${zurueck} />
+
       ${!liste.length && html`
         <section class="leer">
           <span class="leer-icon"><${Icon} name="target" groesse=${28} strich=${1.4} /></span>
@@ -79,18 +103,11 @@ export function Ziele() {
         </section>
       `}
 
-      ${offene.length > 0 && html`
-        <ul class="ziel-liste">
-          ${offene.map((z) => html`<${ZielKarte} key=${z.id} ziel=${z} />`)}
-        </ul>
-      `}
-
+      ${offene.length > 0 && kacheln(offene)}
       ${erreichte.length > 0 && html`
-        <section class="abschnitt">
-          <div class="abschnitt-kopf"><h2>Erreicht</h2><span>${erreichte.length}</span></div>
-          <ul class="ziel-liste">
-            ${erreichte.map((z) => html`<${ZielKarte} key=${z.id} ziel=${z} />`)}
-          </ul>
+        <section class="z-erreicht">
+          <h2>Erreicht</h2>
+          ${kacheln(erreichte)}
         </section>
       `}
 
@@ -214,7 +231,7 @@ function AuswahlBlatt({ titel, leerText, eintraege, gewaehlt, onFertig, onSchlie
 
 // ---------- Ein Ziel ----------
 
-export function Ziel({ teil }) {
+export function Ziel({ teil, zurueck }) {
   useDaten();
   const [bearbeiten, setBearbeiten] = useState(false);
   const [auswahl, setAuswahl] = useState(null); // null | 'projekte' | 'aufgaben' | 'habits'
@@ -222,7 +239,7 @@ export function Ziel({ teil }) {
 
   if (!ziel || ziel.geloeschtAm || ziel.typ !== 'ziel') {
     return html`
-      <div class="seite">
+      <div class="seite karten">
         <section class="leer">
           <h2>Dieses Ziel gibt es nicht mehr</h2>
           <button class="knopf" type="button" onClick=${() => geheZu('ziele')}>Zu den Zielen</button>
@@ -232,162 +249,202 @@ export function Ziel({ teil }) {
   }
 
   const kategorie = kategorieVon(ziel);
-  const f = ziele.fortschritt(ziel);
-  const frist = ziele.fristText(ziel);
-  const projekte = ziele.projekteVon(ziel);
-  const einzelne = aufgaben.sortiere(ziele.einzelAufgaben(ziel).filter((a) => !a.erledigtAm));
-  const einzelneFertig = ziele.einzelAufgaben(ziel).filter((a) => a.erledigtAm);
-  const zielHabits = ziele.habitsVon(ziel);
-  const angaben = [kategorie ? kategorie.name : null, frist || 'Ohne Zieldatum'].filter(Boolean);
+  const rest = ziele.restText(ziel);
+  const datum = ziel.zieldatum && rest !== 'bis heute' ? `bis ${datumKurz(datumAusText(ziel.zieldatum))}` : null;
 
-  const loeschen = async () => {
-    if (await loescheZiel(ziel)) geheZu('ziele');
+  const mehr = async () => {
+    const wahl = await waehle({
+      titel: ziel.titel,
+      optionen: [
+        { wert: 'bearbeiten', name: 'Bearbeiten', art: 'leise' },
+        { wert: 'loeschen', name: 'Ziel löschen', art: 'leise gefahr-text' },
+      ],
+    });
+    if (wahl === 'bearbeiten') setBearbeiten(true);
+    if (wahl === 'loeschen' && await loescheZiel(ziel)) geheZu('ziele');
   };
 
-  // Was sich verknüpfen lässt
-  const alleProjekte = store.liste('projekt')
-    .sort((a, b) => a.name.localeCompare(b.name, 'de'))
-    .map((p) => {
-      const liste = ziele.aufgabenImProjekt(p);
-      return { id: p.id, name: p.name, text: liste.length ? `${liste.filter((a) => a.erledigtAm).length} von ${liste.length} erledigt` : 'Noch leer' };
-    });
-  const verknuepfteIds = new Set(ziel.aufgabenIds || []);
-  const alleAufgaben = aufgaben.sortiere(aufgaben.alleAufgaben().filter((a) => !a.erledigtAm || verknuepfteIds.has(a.id)))
-    .map((a) => {
-      const liste = aufgaben.projektVon(a);
-      return { id: a.id, name: a.titel, text: [a.erledigtAm ? 'Erledigt' : null, a.plandatum ? tagLesbar(a.plandatum) : 'Ohne Datum', liste ? liste.name : null].filter(Boolean).join(', ') };
-    });
-  const alleHabits = habits.alle().map((h) => ({ id: h.id, name: h.name, text: habits.frequenzText(h) }));
-
   return html`
-    <div class="seite">
-      <div class="leiste">
-        <p class="text-leise">
-          ${kategorie && html`<i class="farb-tupfer" style=${`display:inline-block;margin-right:8px;background:${kategorie.farbe}`}></i>`}
-          <span class=${ziele.istUeberfaellig(ziel) ? 'warnung' : ''}>${angaben.join(', ')}</span>
-        </p>
-        <button class="knopf-text" type="button" onClick=${() => setBearbeiten(true)}>Bearbeiten</button>
-      </div>
+    <div class="seite karten z-seite">
+      <${SeitenKopf} titel=${ziel.titel} zurueck=${zurueck} angaben=${[
+        kategorie && html`<${Tupfer} kategorie=${kategorie} />${kategorie.name}`,
+        datum,
+        rest && html`<span class=${ziele.istUeberfaellig(ziel) ? 'warnung' : ''}>${rest}</span>`,
+        !ziel.zieldatum && 'Ohne Zieldatum',
+      ]}>
+        <button class="kopf-zurueck" type="button" aria-label="Mehr: bearbeiten, löschen" onClick=${mehr}><${Icon} name="ellipsis" groesse=${20} /></button>
+      <//>
 
-      <section class=${`karte ziel-stand ${ziel.erreichtAm ? 'erreicht' : ''}`}>
-        <p class="ziel-gross">${f.gesamt ? `${Math.round(f.anteil * 100)} %` : '0 %'}</p>
-        <${Balken} anteil=${f.anteil} />
-        <p>${ziel.erreichtAm ? `Erreicht. ${standText(f)}.` : `${standText(f)}.`}</p>
-      </section>
-
-      <section class="abschnitt">
-        <div class="abschnitt-kopf">
-          <h2>Listen und Projekte</h2>
-          <span class="kopf-rechts">
-            ${projekte.length > 0 && html`<span>${projekte.length}</span>`}
-            <button class="knopf-text" type="button" onClick=${() => setAuswahl('projekte')}>Wählen</button>
-          </span>
-        </div>
-        ${projekte.length ? html`
-          <ul class="gruppe">
-            ${projekte.map((p) => {
-              const liste = ziele.aufgabenImProjekt(p);
-              const fertig = liste.filter((a) => a.erledigtAm).length;
-              return html`
-                <li class="zeile" key=${p.id}>
-                  <button class="zeile-haupt" type="button" onClick=${() => geheZu(`liste/${p.id}`)}>
-                    <span class="listen-icon"><${Icon} name=${p.icon || 'list-checks'} groesse=${20} /></span>
-                    <span class="zeile-text">
-                      <strong>${p.name}</strong>
-                      <span>${liste.length ? `${fertig} von ${liste.length} erledigt` : 'Noch keine Aufgaben'}</span>
-                    </span>
-                    <${Icon} name="chevron-right" groesse=${18} klasse="zeile-pfeil" />
-                  </button>
-                </li>
-              `;
-            })}
-          </ul>
-        ` : html`<div class="gruppe"><p class="leer-zeile">Alle Aufgaben einer verknüpften Liste zählen für den Fortschritt.</p></div>`}
-      </section>
-
-      <section class="abschnitt">
-        <div class="abschnitt-kopf">
-          <h2>Einzelne Aufgaben</h2>
-          <span class="kopf-rechts">
-            ${einzelne.length + einzelneFertig.length > 0 && html`<span>${einzelneFertig.length}/${einzelne.length + einzelneFertig.length}</span>`}
-            <button class="knopf-text" type="button" onClick=${() => setAuswahl('aufgaben')}>Wählen</button>
-          </span>
-        </div>
-        ${einzelne.length + einzelneFertig.length > 0 && html`
-          <ul class="gruppe">
-            ${[...einzelne, ...einzelneFertig].map((a) => html`<${AufgabeZeile} key=${a.id} aufgabe=${a} zeigeDatum=${true} />`)}
-          </ul>
-        `}
-        <button class="knopf leise breit" type="button"
-          onClick=${() => oeffneAufgabe({
-            vorgaben: { kategorieId: ziel.kategorieId },
-            beiAngelegt: (neu) => store.aendern(ziel.id, { aufgabenIds: [...(store.hole(ziel.id).aufgabenIds || []), neu.id] }),
-          })}>
-          <${Icon} name="plus" groesse=${20} /> Neue Aufgabe für dieses Ziel
-        </button>
-      </section>
-
-      <section class="abschnitt">
-        <div class="abschnitt-kopf">
-          <h2>Habits</h2>
-          <span class="kopf-rechts">
-            ${zielHabits.length > 0 && html`<span>${zielHabits.length}</span>`}
-            <button class="knopf-text" type="button" onClick=${() => setAuswahl('habits')}>Wählen</button>
-          </span>
-        </div>
-        ${zielHabits.length ? html`
-          <ul class="gruppe">
-            ${zielHabits.map((h) => {
-              const q = habits.quote(h);
-              const s = habits.streak(h);
-              return html`
-                <li class="zeile" key=${h.id}>
-                  <button class="zeile-haupt" type="button" onClick=${() => geheZu(`habit/${h.id}`)}>
-                    <span class="listen-icon"><${Icon} name=${h.icon || 'flame'} groesse=${20} /></span>
-                    <span class="zeile-text">
-                      <strong>${h.name}</strong>
-                      <span>${q ? `Quote ${Math.round(q.anteil * 100)} % (${q.zeitraum})` : 'Quote noch offen'}, Streak ${s.text}</span>
-                    </span>
-                    <${Icon} name="chevron-right" groesse=${18} klasse="zeile-pfeil" />
-                  </button>
-                </li>
-              `;
-            })}
-          </ul>
-        ` : html`<div class="gruppe"><p class="leer-zeile">Verknüpfte Habits zeigen hier ihre Erfüllungsquote. Sie zählen nicht in die Prozentzahl.</p></div>`}
-      </section>
-
-      <div class="knopf-stapel">
-        ${ziel.erreichtAm ? html`
-          <button class="knopf breit leise" type="button" onClick=${() => ziele.setzeErreicht(ziel, false)}>
-            <${Icon} name="undo-2" groesse=${20} /> Wieder öffnen
-          </button>
-        ` : html`
-          <button class="knopf breit" type="button" onClick=${() => { ziele.setzeErreicht(ziel, true); melde(`„${ziel.titel}“ erreicht`); }}>
-            <${Icon} name="circle-check" groesse=${20} /> Als erreicht markieren
-          </button>
-        `}
-        <button class="knopf breit leise gefahr-text" type="button" onClick=${loeschen}>
-          <${Icon} name="trash-2" groesse=${20} /> Ziel löschen
-        </button>
-      </div>
+      <${Stand} ziel=${ziel} />
+      <${ZielListen} ziel=${ziel} onWaehlen=${() => setAuswahl('projekte')} />
+      <${ZielAufgaben} ziel=${ziel} onWaehlen=${() => setAuswahl('aufgaben')} />
+      <${ZielHabits} ziel=${ziel} onWaehlen=${() => setAuswahl('habits')} />
 
       ${bearbeiten && html`<${ZielBlatt} ziel=${ziel} onSchliessen=${() => setBearbeiten(false)} />`}
-      ${auswahl === 'projekte' && html`
-        <${AuswahlBlatt} titel="Listen und Projekte wählen" leerText="Es gibt noch keine Liste. Du legst sie unter Aufgaben, Listen an."
-          eintraege=${alleProjekte} gewaehlt=${ziel.projektIds || []}
-          onFertig=${(ids) => store.aendern(ziel.id, { projektIds: ids })} onSchliessen=${() => setAuswahl(null)} />
-      `}
-      ${auswahl === 'aufgaben' && html`
-        <${AuswahlBlatt} titel="Aufgaben wählen" leerText="Es gibt noch keine offene Aufgabe."
-          eintraege=${alleAufgaben} gewaehlt=${ziel.aufgabenIds || []}
-          onFertig=${(ids) => store.aendern(ziel.id, { aufgabenIds: ids })} onSchliessen=${() => setAuswahl(null)} />
-      `}
-      ${auswahl === 'habits' && html`
-        <${AuswahlBlatt} titel="Habits wählen" leerText="Es gibt noch kein Habit. Du legst es unter Übersicht, Habits an."
-          eintraege=${alleHabits} gewaehlt=${ziel.habitIds || []}
-          onFertig=${(ids) => store.aendern(ziel.id, { habitIds: ids })} onSchliessen=${() => setAuswahl(null)} />
-      `}
+      ${auswahl && html`<${Verknuepfen} ziel=${ziel} art=${auswahl} onSchliessen=${() => setAuswahl(null)} />`}
     </div>
+  `;
+}
+
+// Großer Ring, daneben der Stand in Worten und der Knopf „Als erreicht markieren“.
+// Sind alle Aufgaben erledigt, wird der Knopf schwarz.
+function Stand({ ziel }) {
+  const f = ziele.fortschritt(ziel);
+  const alles = f.gesamt > 0 && f.erledigt === f.gesamt;
+  const einheit = f.gesamt === 1 ? 'Aufgabe' : 'Aufgaben';
+  let titel = `${f.erledigt} von ${f.gesamt}`;
+  let zeilen = [`${einheit} erledigt`];
+  if (!f.gesamt) {
+    titel = '0 Aufgaben';
+    zeilen = ['Verknüpfe unten eine Liste oder einzelne Aufgaben.'];
+  }
+  if (ziel.erreichtAm) {
+    titel = 'Erreicht';
+    zeilen = [satzanfang(erreichtWann(ziel)), f.gesamt > 0 && `${f.erledigt} von ${f.gesamt} ${einheit} erledigt`];
+  }
+  return html`
+    <section class="abschnitt z-stand">
+      <${Ring} ziel=${ziel} f=${f} gross=${true} />
+      <div>
+        <strong>${titel}</strong>
+        ${zeilen.map((zeile) => zeile && html`<p>${zeile}</p>`)}
+        ${ziel.erreichtAm ? html`
+          <button class="zeilen-knopf" type="button" onClick=${() => ziele.setzeErreicht(ziel, false)}>Wieder öffnen</button>
+        ` : html`
+          <button class=${`zeilen-knopf ${alles ? 'schwarz' : ''}`} type="button"
+            onClick=${() => { ziele.setzeErreicht(ziel, true); melde(`„${ziel.titel}“ erreicht`); }}>Als erreicht markieren</button>
+        `}
+      </div>
+    </section>
+  `;
+}
+
+// Kopf einer Karte: Name, Anzahl und „Wählen“
+function KartenKopf({ name, zahl, onWaehlen }) {
+  return html`
+    <div class="abschnitt-kopf">
+      <h2>${name}</h2>
+      <span class="kopf-rechts">
+        ${zahl && html`<span>${zahl}</span>`}
+        <button class="zeilen-knopf" type="button" aria-label=${`${name} wählen`} onClick=${onWaehlen}>Wählen</button>
+      </span>
+    </div>
+  `;
+}
+
+// Zeile, die zu einer Liste oder einem Habit führt
+function Verweis({ eintrag, icon, route, children }) {
+  const kategorie = kategorieVon(eintrag);
+  return html`
+    <li class="zeile">
+      <button class="zeile-haupt" type="button" onClick=${() => geheZu(`${route}/${eintrag.id}`)}>
+        <span class="l-icon klein" style=${kategorie ? `--k:${kategorie.farbe}` : null}><${Icon} name=${eintrag.icon || icon} groesse=${18} /></span>
+        <span class="zeile-text"><strong>${eintrag.name}</strong>${children}</span>
+        <${Icon} name="chevron-right" groesse=${18} klasse="zeile-pfeil" />
+      </button>
+    </li>
+  `;
+}
+
+function ZielListen({ ziel, onWaehlen }) {
+  const projekte = ziele.projekteVon(ziel);
+  return html`
+    <section class="abschnitt">
+      <${KartenKopf} name="Listen und Projekte" zahl=${projekte.length || null} onWaehlen=${onWaehlen} />
+      ${projekte.length ? html`
+        <ul class="gruppe">
+          ${projekte.map((p) => {
+            const liste = ziele.aufgabenImProjekt(p);
+            const fertig = liste.filter((a) => a.erledigtAm).length;
+            return html`
+              <${Verweis} key=${p.id} eintrag=${p} icon="list-checks" route="liste">
+                <span>${liste.length ? `${fertig} von ${liste.length} erledigt` : 'Noch keine Aufgaben'}</span>
+              <//>
+            `;
+          })}
+        </ul>
+      ` : html`<p class="leer-zeile">Alle Aufgaben darin zählen zum Fortschritt.</p>`}
+    </section>
+  `;
+}
+
+function ZielAufgaben({ ziel, onWaehlen }) {
+  const alle = ziele.einzelAufgaben(ziel);
+  const offene = aufgaben.sortiere(alle.filter((a) => !a.erledigtAm));
+  const fertige = alle.filter((a) => a.erledigtAm);
+  const neueAufgabe = () => oeffneAufgabe({
+    vorgaben: { kategorieId: ziel.kategorieId },
+    beiAngelegt: (neu) => store.aendern(ziel.id, { aufgabenIds: [...(store.hole(ziel.id).aufgabenIds || []), neu.id] }),
+  });
+  return html`
+    <section class="abschnitt">
+      <${KartenKopf} name="Einzelne Aufgaben" zahl=${alle.length ? `${fertige.length}/${alle.length}` : null} onWaehlen=${onWaehlen} />
+      ${alle.length > 0 && html`
+        <ul class="gruppe">
+          ${[...offene, ...fertige].map((a) => html`<${AufgabeZeile} key=${a.id} aufgabe=${a} zeigeDatum=${true} />`)}
+        </ul>
+      `}
+      <button class="z-neu" type="button" onClick=${neueAufgabe}><${Icon} name="plus" groesse=${20} /> Neue Aufgabe für dieses Ziel</button>
+    </section>
+  `;
+}
+
+function ZielHabits({ ziel, onWaehlen }) {
+  const liste = ziele.habitsVon(ziel);
+  return html`
+    <section class="abschnitt">
+      <${KartenKopf} name="Habits" zahl=${liste.length || null} onWaehlen=${onWaehlen} />
+      ${liste.length ? html`
+        <ul class="gruppe">
+          ${liste.map((h) => {
+            const q = habits.quote(h);
+            const s = habits.streak(h);
+            return html`
+              <${Verweis} key=${h.id} eintrag=${h} icon="flame" route="habit">
+                <${Angaben} teile=${[
+                  html`<span class=${s.aktuell ? 'gold' : ''}><${Icon} name="flame" groesse=${13} /> ${s.text}</span>`,
+                  q ? `Quote ${Math.round(q.anteil * 100)} %` : 'Quote noch offen',
+                ]} />
+              <//>
+            `;
+          })}
+        </ul>
+      ` : html`<p class="leer-zeile">Habits zählen nicht zum Fortschritt.</p>`}
+    </section>
+  `;
+}
+
+// Fenster zum Verknüpfen von Listen, Aufgaben oder Habits
+function Verknuepfen({ ziel, art, onSchliessen }) {
+  if (art === 'projekte') {
+    const eintraege = store.liste('projekt')
+      .sort((a, b) => a.name.localeCompare(b.name, 'de'))
+      .map((p) => {
+        const liste = ziele.aufgabenImProjekt(p);
+        return { id: p.id, name: p.name, text: liste.length ? `${liste.filter((a) => a.erledigtAm).length} von ${liste.length} erledigt` : 'Noch leer' };
+      });
+    return html`
+      <${AuswahlBlatt} titel="Listen und Projekte wählen" leerText="Es gibt noch keine Liste. Du legst sie unter Aufgaben, Listen an."
+        eintraege=${eintraege} gewaehlt=${ziel.projektIds || []}
+        onFertig=${(ids) => store.aendern(ziel.id, { projektIds: ids })} onSchliessen=${onSchliessen} />
+    `;
+  }
+  if (art === 'aufgaben') {
+    const verknuepft = new Set(ziel.aufgabenIds || []);
+    const eintraege = aufgaben.sortiere(aufgaben.alleAufgaben().filter((a) => !a.erledigtAm || verknuepft.has(a.id)))
+      .map((a) => {
+        const liste = aufgaben.projektVon(a);
+        return { id: a.id, name: a.titel, text: [a.erledigtAm ? 'Erledigt' : null, a.plandatum ? tagLesbar(a.plandatum) : 'Ohne Datum', liste ? liste.name : null].filter(Boolean).join(', ') };
+      });
+    return html`
+      <${AuswahlBlatt} titel="Aufgaben wählen" leerText="Es gibt noch keine offene Aufgabe."
+        eintraege=${eintraege} gewaehlt=${ziel.aufgabenIds || []}
+        onFertig=${(ids) => store.aendern(ziel.id, { aufgabenIds: ids })} onSchliessen=${onSchliessen} />
+    `;
+  }
+  return html`
+    <${AuswahlBlatt} titel="Habits wählen" leerText="Es gibt noch kein Habit. Du legst es unter Übersicht, Habits an."
+      eintraege=${habits.alle().map((h) => ({ id: h.id, name: h.name, text: habits.frequenzText(h) }))} gewaehlt=${ziel.habitIds || []}
+      onFertig=${(ids) => store.aendern(ziel.id, { habitIds: ids })} onSchliessen=${onSchliessen} />
   `;
 }

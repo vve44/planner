@@ -3,6 +3,7 @@
 
 import { html, useState } from '../../bibliothek/preact-htm.js';
 import { Icon } from '../bausteine/icon.js';
+import { Angaben } from '../bausteine/karten-teile.js';
 import { IconWahl } from '../bausteine/icon-wahl.js';
 import { DauerWahl, AbstandWahl } from '../bausteine/felder.js';
 import { Blatt, melde, oeffneBlatt } from '../bausteine/fenster.js';
@@ -126,13 +127,11 @@ export function Pool({ teil }) {
                   </button>
                   <button class="aufgabe-haupt" type="button" onClick=${() => setOffen({ id: e.id })}>
                     <span class="aufgabe-titel">${e.titel}</span>
-                    <span class="aufgabe-meta">
-                      <span><${Icon} name="repeat" groesse=${14} /> ${pools.abstandText(e)}</span>
-                      <span class=${zuSpaet ? 'warnung' : an ? 'mittel' : ''}>
-                        <${Icon} name="calendar" groesse=${14} /> ${zuSpaet ? 'War dran:' : 'Dran:'} ${tagLesbar(e.naechsteFaelligkeit)}
-                      </span>
-                      ${eingeplant && html`<span>Als Aufgabe eingeplant</span>`}
-                    </span>
+                    <${Angaben} teile=${[
+                      pools.abstandText(e),
+                      html`<span class=${zuSpaet ? 'warnung' : an ? 'mittel' : ''}>${zuSpaet ? 'War dran:' : 'Dran:'} ${tagLesbar(e.naechsteFaelligkeit)}</span>`,
+                      eingeplant && 'Als Aufgabe eingeplant',
+                    ]} />
                   </button>
                 </div>
               </li>

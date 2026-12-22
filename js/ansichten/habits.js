@@ -1,24 +1,39 @@
-// Habit-Bereich: alle Habits mit Stand und Streak, Urlaubszeiten,
-// und je Habit eine Seite mit Auswertung und Verlauf (Heatmap).
+// Habit-Bereich: alle Habits als Wochentabelle, Pausen und Urlaubszeiten,
+// und je Habit eine Seite mit Streak, Woche, Verlauf (Heatmap) und Auswertung.
 
 import { html, useState } from '../../bibliothek/preact-htm.js';
 import { Icon } from '../bausteine/icon.js';
-import { Blatt, melde, frage, oeffneBlatt } from '../bausteine/fenster.js';
+import { Blatt, melde, waehle, oeffneBlatt } from '../bausteine/fenster.js';
 import { loescheHabit, loescheUrlaub as loescheUrlaubEintrag } from '../bausteine/loeschen.js';
 import { registriere } from '../bausteine/lang-druck.js';
-import { HabitZeile, HabitTagBlatt } from '../bausteine/habit-teile.js';
+import { SeitenKopf, Tupfer } from '../bausteine/karten-teile.js';
+import { TagKreis, MengenSymbole, mitSymbolen, HabitTagBlatt } from '../bausteine/habit-teile.js';
 import { HabitBlatt } from '../bausteine/habit-blatt.js';
 import { useDaten, geheZu } from '../haken.js';
 import * as store from '../store.js';
 import * as habits from '../habits.js';
-import { heute, plusTage, montagVon, datumAusText, tagLesbar, tagAusfuehrlich, spanneLesbar, datumKurz } from '../hilfen.js';
+import { heute, plusTage, montagVon, datumAusText, tagLesbar, tagImSatz, tagAusfuehrlich, spanneLesbar, datumKurz, wocheLesbar } from '../hilfen.js';
+
+const WOCHENTAG_BUCHSTABEN = ['M', 'D', 'M', 'D', 'F', 'S', 'S'];
+const wocheAb = (montag) => Array.from({ length: 7 }, (_, i) => plusTage(montag, i));
+
+function kategorieVon(habit) {
+  const k = habit.kategorieId ? store.hole(habit.kategorieId) : null;
+  return k && !k.geloeschtAm ? k : null;
+}
+
+function HabitIcon({ habit }) {
+  const kategorie = kategorieVon(habit);
+  return html`<span class="l-icon klein" style=${kategorie ? `--k:${kategorie.farbe}` : ''}><${Icon} name=${habit.icon || 'flame'} groesse=${18} /></span>`;
+}
 
 // ---------- Alle Habits ----------
 
-export function Habits() {
+export function Habits({ zurueck }) {
   useDaten();
   const [neu, setNeu] = useState(false);
   const [urlaubOffen, setUrlaubOffen] = useState(null); // null | { neu: true } | { id }
+  const [versatz, setVersatz] = useState(0); // 0 = diese Woche, 1 = die Woche davor …
   const tag = heute();
   const liste = habits.alle();
   const aktive = liste.filter((h) => !habits.istPausiert(h));
@@ -26,11 +41,10 @@ export function Habits() {
   const urlaub = habits.urlaubAm(tag);
   const urlaube = [...habits.urlaube()].reverse();
 
-  const loescheUrlaub = (u) => loescheUrlaubEintrag(u);
-
   if (!liste.length) {
     return html`
-      <div class="seite">
+      <div class="seite karten">
+        <${SeitenKopf} titel="Habits" zurueck=${zurueck} />
         <section class="leer">
           <span class="leer-icon"><${Icon} name="flame" groesse=${28} strich=${1.4} /></span>
           <h2>Noch kein Habit</h2>
@@ -49,7 +63,11 @@ export function Habits() {
   }
 
   return html`
-    <div class="seite">
+    <div class="seite karten">
+      <${SeitenKopf} titel="Habits" zurueck=${zurueck}>
+        ${versatz > 0 && html`<button class="d-pille" type="button" onClick=${() => setVersatz(0)}>Heute</button>`}
+      <//>
+
       ${urlaub && html`
         <section class="karte hinweis-karte">
           <span class="karte-icon"><${Icon} name="tree-palm" /></span>
@@ -61,50 +79,52 @@ export function Habits() {
       `}
 
       ${aktive.length > 0 && html`
-        <section class="abschnitt">
-          <div class="abschnitt-kopf"><h2>Heute</h2></div>
-          <ul class="gruppe">
-            ${aktive.map((h) => html`<${HabitZeile} key=${h.id} habit=${h} tag=${tag} zeigeFrequenz=${true} />`)}
-          </ul>
-        </section>
+        <${WochenTafel} liste=${aktive} tag=${tag} montag=${plusTage(montagVon(tag), -7 * versatz)}
+          onFrueher=${() => setVersatz(versatz + 1)} onSpaeter=${versatz > 0 ? () => setVersatz(versatz - 1) : null} />
       `}
 
       ${pausierte.length > 0 && html`
         <section class="abschnitt">
-          <div class="abschnitt-kopf"><h2>Pausiert</h2></div>
+          <div class="abschnitt-kopf"><h2>Pausiert</h2><span>${pausierte.length}</span></div>
           <ul class="gruppe">
-            ${pausierte.map((h) => html`<${HabitZeile} key=${h.id} habit=${h} tag=${tag} zeigeFrequenz=${true} />`)}
+            ${pausierte.map((h) => html`
+              <li class="zeile" key=${h.id} data-lang=${`habit:${h.id}`}>
+                <button class="zeile-haupt" type="button" onClick=${() => geheZu(`habit/${h.id}`)}>
+                  <${HabitIcon} habit=${h} />
+                  <span class="zeile-text"><strong>${h.name}</strong><span>${seitWann(h)}</span></span>
+                </button>
+                <button class="zeilen-knopf" type="button" onClick=${() => { habits.setzeFort(h); melde(`„${h.name}“ läuft wieder.`); }}>Fortsetzen</button>
+              </li>
+            `)}
           </ul>
         </section>
       `}
 
       <section class="abschnitt">
-        <div class="abschnitt-kopf"><h2>Urlaub</h2></div>
+        <div class="abschnitt-kopf">
+          <h2>Urlaub</h2>
+          <span class="kopf-rechts"><button class="zeilen-knopf" type="button" aria-label="Urlaub eintragen" onClick=${() => setUrlaubOffen({ neu: true })}>Eintragen</button></span>
+        </div>
         ${urlaube.length ? html`
           <ul class="gruppe">
             ${urlaube.map((u) => html`
               <li class=${`zeile ${u.bis < tag ? 'vorbei' : ''}`} key=${u.id} data-lang=${`urlaub:${u.id}`}>
                 <button class="zeile-haupt" type="button" onClick=${() => setUrlaubOffen({ id: u.id })}>
-                  <span class="listen-icon"><${Icon} name="tree-palm" groesse=${20} /></span>
+                  <span class="l-icon klein"><${Icon} name="tree-palm" groesse=${18} /></span>
                   <span class="zeile-text">
                     <strong>${u.von === u.bis ? datumKurz(datumAusText(u.von)) : spanneLesbar(u.von, u.bis)}</strong>
-                    <span>${u.bis < tag ? 'Vorbei' : u.von <= tag ? 'Läuft gerade' : `Beginnt: ${tagLesbar(u.von)}`}</span>
+                    <span>${u.bis < tag ? 'Vorbei' : u.von <= tag ? 'Läuft gerade' : `Beginnt ${tagImSatz(u.von)}`}</span>
                   </span>
                 </button>
                 <span class="zeile-knoepfe">
-                  <button class="knopf-rund" type="button" aria-label="Urlaub löschen" onClick=${() => loescheUrlaub(u)}>
-                    <${Icon} name="trash-2" groesse=${20} />
+                  <button class="knopf-rund" type="button" aria-label="Urlaub löschen" onClick=${() => loescheUrlaubEintrag(u)}>
+                    <${Icon} name="trash-2" groesse=${19} />
                   </button>
                 </span>
               </li>
             `)}
           </ul>
-        ` : html`
-          <div class="gruppe"><p class="leer-zeile">Im Urlaub ruhen alle Habits. Die Streaks bleiben erhalten.</p></div>
-        `}
-        <button class="knopf leise breit" type="button" onClick=${() => setUrlaubOffen({ neu: true })}>
-          <${Icon} name="plus" groesse=${20} /> Urlaub eintragen
-        </button>
+        ` : html`<p class="leer-zeile">Im Urlaub ruhen alle Habits. Die Streaks bleiben erhalten.</p>`}
       </section>
 
       <button class="knopf-plus" type="button" aria-label="Habit anlegen" onClick=${() => setNeu(true)}>
@@ -115,6 +135,45 @@ export function Habits() {
       ${urlaubOffen && html`<${UrlaubBlatt} offen=${urlaubOffen} onSchliessen=${() => setUrlaubOffen(null)} />`}
     </div>
   `;
+}
+
+// „seit heute“, „seit Do., 3.12.“
+const seitWann = (habit) => `seit ${tagImSatz(habit.pausiertSeit).replace(/^am /, '')}`;
+
+// Alle Habits einer Woche: je Zeile ein Habit, je Spalte ein Tag.
+function WochenTafel({ liste, tag, montag, onFrueher, onSpaeter }) {
+  const woche = wocheAb(montag);
+  return html`
+    <section class="abschnitt h-tafel">
+      <div class="h-tafel-kopf">
+        <button class="h-pfeil" type="button" aria-label="Woche davor" onClick=${onFrueher}><${Icon} name="chevron-left" groesse=${18} /></button>
+        <h2>${wocheLesbar(montag)}</h2>
+        <button class="h-pfeil" type="button" aria-label="Woche danach" disabled=${!onSpaeter} onClick=${onSpaeter}><${Icon} name="chevron-right" groesse=${18} /></button>
+      </div>
+      <div class="h-zeile h-tage" aria-hidden="true">
+        <span></span>
+        ${woche.map((d, i) => html`<span class=${d === tag ? 'heute' : ''}><small>${WOCHENTAG_BUCHSTABEN[i]}</small><b>${Number(d.slice(8))}</b></span>`)}
+      </div>
+      ${liste.map((habit) => html`
+        <div class="h-zeile" key=${habit.id} data-lang=${`habit:${habit.id}`}>
+          <button class="h-name" type="button" aria-label=${`${habit.name}: Seite öffnen`} onClick=${() => geheZu(`habit/${habit.id}`)}>
+            <${HabitIcon} habit=${habit} />
+            <span><strong>${habit.name}</strong><${Kurzstand} habit=${habit} tag=${tag} /></span>
+          </button>
+          ${woche.map((d) => html`<${TagKreis} key=${d} habit=${habit} tag=${d} />`)}
+        </div>
+      `)}
+      <p class="h-hinweis">Antippen hakt einen Tag ab. Gedrückt halten: auslassen oder ändern.</p>
+    </section>
+  `;
+}
+
+// Unter dem Namen: die laufende Streak, sonst wie oft das Habit dran ist
+function Kurzstand({ habit, tag }) {
+  const s = habits.streak(habit, tag);
+  const stand = habits.periodenStand(habit, tag);
+  if (!s.aktuell) return html`<small>${stand ? `${stand.ist}/${stand.soll} ${stand.wort}` : habits.frequenzText(habit)}</small>`;
+  return html`<small class="gold"><${Icon} name="flame" groesse=${12} /> ${s.text}</small>`;
 }
 
 // ---------- Urlaub eintragen und ändern ----------
@@ -166,7 +225,7 @@ function UrlaubBlatt({ offen, onSchliessen }) {
 
 // ---------- Ein einzelnes Habit: Auswertung und Verlauf ----------
 
-export function Habit({ teil }) {
+export function Habit({ teil, zurueck }) {
   useDaten();
   const [bearbeiten, setBearbeiten] = useState(false);
   const habit = teil ? store.hole(teil) : null;
@@ -174,7 +233,7 @@ export function Habit({ teil }) {
 
   if (!habit || habit.geloeschtAm || habit.typ !== 'habit') {
     return html`
-      <div class="seite">
+      <div class="seite karten">
         <section class="leer">
           <h2>Dieses Habit gibt es nicht mehr</h2>
           <button class="knopf" type="button" onClick=${() => geheZu('habits')}>Zu den Habits</button>
@@ -183,50 +242,43 @@ export function Habit({ teil }) {
     `;
   }
 
-  const kategorie = habit.kategorieId ? store.hole(habit.kategorieId) : null;
-  const kategorieDa = kategorie && !kategorie.geloeschtAm;
+  const kategorie = kategorieVon(habit);
   const pausiert = habits.istPausiert(habit);
-  const s = habits.streak(habit, tag);
-  const q = habits.quote(habit, tag);
-  const st = habits.statistik(habit, tag);
-  const stand = habits.periodenStand(habit, tag);
-  const angaben = [habits.frequenzText(habit)];
-  if (habit.menge) angaben.push(`Tagesziel ${habits.mengeText(habit)}`);
 
-  const loeschen = async () => {
-    if (await loescheHabit(habit)) geheZu('habits');
+  const mehr = async () => {
+    const wahl = await waehle({
+      titel: habit.name,
+      optionen: [
+        { wert: 'bearbeiten', name: 'Bearbeiten', art: 'leise' },
+        pausiert ? { wert: 'fortsetzen', name: 'Fortsetzen', art: 'leise' } : { wert: 'pausieren', name: 'Pausieren', art: 'leise' },
+        { wert: 'loeschen', name: 'Habit löschen', art: 'leise gefahr-text' },
+      ],
+    });
+    if (wahl === 'bearbeiten') setBearbeiten(true);
+    if (wahl === 'fortsetzen') habits.setzeFort(habit);
+    if (wahl === 'pausieren') {
+      habits.pausiere(habit);
+      melde(`„${habit.name}“ pausiert. Die Streak bleibt.`);
+    }
+    if (wahl === 'loeschen' && await loescheHabit(habit)) geheZu('habits');
   };
 
-  const kacheln = [
-    { name: 'Aktuelle Streak', wert: s.text, gold: s.aktuell > 0, icon: 'flame' },
-    { name: 'Längste Streak', wert: s.textLaengste, icon: 'award' },
-    { name: q ? `Quote, ${q.zeitraum}` : 'Quote', wert: q ? `${Math.round(q.anteil * 100)} %` : 'Noch offen', icon: 'percent' },
-    { name: 'Erledigt insgesamt', wert: st.erfuellteTage === 1 ? '1 Tag' : `${st.erfuellteTage} Tage`, icon: 'circle-check' },
-  ];
-  if (stand) kacheln.push({ name: stand.wort === 'diese Woche' ? 'Diese Woche' : 'Dieser Monat', wert: `${stand.ist} von ${stand.soll}`, icon: 'target' });
-  else kacheln.push({ name: 'Diesen Monat erledigt', wert: st.dieserMonat === 1 ? '1 Tag' : `${st.dieserMonat} Tage`, icon: 'calendar-check' });
-  if (habit.menge) {
-    const einheit = habit.menge.einheit ? ` ${habit.menge.einheit}` : '';
-    kacheln.push({ name: 'Menge insgesamt', wert: `${habits.zahlText(st.summe)}${einheit}`, icon: 'hash' });
-    kacheln.push({ name: 'Schnitt je Tag mit Eintrag', wert: `${habits.zahlText(st.schnitt)}${einheit}`, icon: 'trending-up' });
-  }
-
   return html`
-    <div class="seite">
-      <div class="leiste">
-        <p class="text-leise">
-          ${kategorieDa && html`<i class="farb-tupfer" style=${`display:inline-block;margin-right:8px;background:${kategorie.farbe}`}></i>`}
-          ${kategorieDa ? `${kategorie.name}, ` : ''}${angaben.join(', ')}
-        </p>
-        <button class="knopf-text" type="button" onClick=${() => setBearbeiten(true)}>Bearbeiten</button>
-      </div>
+    <div class="seite karten">
+      <${SeitenKopf} titel=${habit.name} zurueck=${zurueck} angaben=${[
+        kategorie && html`<${Tupfer} kategorie=${kategorie} />${kategorie.name}`,
+        habits.frequenzText(habit),
+        habit.menge && habits.mengeText(habit),
+      ]}>
+        <button class="kopf-zurueck" type="button" aria-label="Mehr: bearbeiten, pausieren, löschen" onClick=${mehr}><${Icon} name="ellipsis" groesse=${20} /></button>
+      <//>
 
       ${pausiert && html`
         <section class="karte hinweis-karte">
           <span class="karte-icon"><${Icon} name="pause" /></span>
           <div>
-            <h2>Pausiert seit ${tagLesbar(habit.pausiertSeit).replace('Heute', 'heute').replace('Gestern', 'gestern')}</h2>
-            <p>Das Habit ruht und erscheint nicht im Tagesbereich. Die Streak bleibt erhalten.</p>
+            <h2>Pausiert ${seitWann(habit)}</h2>
+            <p>Das Habit ruht und erscheint nicht im Tab „Heute“. Die Streak bleibt erhalten.</p>
             <button class="knopf" type="button" onClick=${() => habits.setzeFort(habit)}>
               <${Icon} name="play" groesse=${20} /> Fortsetzen
             </button>
@@ -234,41 +286,86 @@ export function Habit({ teil }) {
         </section>
       `}
 
-      <section class="abschnitt">
-        <div class="abschnitt-kopf"><h2>Heute</h2></div>
-        <ul class="gruppe">
-          <${HabitZeile} habit=${habit} tag=${tag} ohneLink=${true} />
-        </ul>
-      </section>
-
-      <section class="abschnitt">
-        <div class="abschnitt-kopf"><h2>Auswertung</h2><span>seit ${datumKurz(datumAusText(st.seit))}</span></div>
-        <dl class="zahlen-raster">
-          ${kacheln.map((k) => html`
-            <div class=${k.gold ? 'gold' : ''}>
-              <dt><${Icon} name=${k.icon} groesse=${15} /> ${k.name}</dt>
-              <dd>${k.wert}</dd>
-            </div>
-          `)}
-        </dl>
-      </section>
-
+      <${Stand} habit=${habit} tag=${tag} />
       <${Verlauf} habit=${habit} tag=${tag} />
-
-      <div class="knopf-stapel">
-        ${!pausiert && html`
-          <button class="knopf breit leise" type="button"
-            onClick=${() => { habits.pausiere(habit); melde(`„${habit.name}“ pausiert. Die Streak bleibt.`); }}>
-            <${Icon} name="pause" groesse=${20} /> Pausieren
-          </button>
-        `}
-        <button class="knopf breit leise gefahr-text" type="button" onClick=${loeschen}>
-          <${Icon} name="trash-2" groesse=${20} /> Habit löschen
-        </button>
-      </div>
+      <${Auswertung} habit=${habit} tag=${tag} />
 
       ${bearbeiten && html`<${HabitBlatt} habit=${habit} onSchliessen=${() => setBearbeiten(false)} />`}
     </div>
+  `;
+}
+
+// Streak, diese Woche zum Abhaken und bei Mengen der Stand von heute
+function Stand({ habit, tag }) {
+  const [tagOffen, setTagOffen] = useState(false);
+  const s = habits.streak(habit, tag);
+  const stand = habits.periodenStand(habit, tag);
+  const lage = habits.lageAm(habit, tag);
+  const wert = habits.wertAm(habit, tag);
+  const ausgelassen = lage === 'ausgelassen';
+
+  const auslassen = () => {
+    habits.setzeAusgelassen(habit, tag, !ausgelassen);
+    if (!ausgelassen) melde(`„${habit.name}“ für heute ausgelassen. Die Streak bleibt.`, { aktion: 'Rückgängig', beiAktion: () => habits.setzeAusgelassen(habit, tag, false) });
+  };
+
+  return html`
+    <section class="abschnitt h-stand">
+      <div class="h-streaks">
+        <div class=${s.aktuell ? 'gold' : ''}><strong><${Icon} name="flame" groesse=${24} strich=${1.8} /> ${s.text}</strong><span>aktuelle Streak</span></div>
+        <div><b>${s.textLaengste}</b><span>längste Streak</span></div>
+      </div>
+
+      ${habit.menge && html`
+        <div class="h-menge">
+          <p><span>Heute</span><b>${habits.zahlText(wert)} von ${habits.mengeText(habit)}</b></p>
+          ${mitSymbolen(habit) ? html`<${MengenSymbole} habit=${habit} tag=${tag} />` : html`
+            <div class="menge-balken"><i style=${`width:${Math.min(100, (wert / habits.tagesziel(habit)) * 100)}%`}></i></div>
+            <button class="zeilen-knopf" type="button" onClick=${() => setTagOffen(true)}><${Icon} name="plus" groesse=${15} /> Menge eintragen</button>
+          `}
+        </div>
+      `}
+
+      <div class="h-woche-name"><span>Diese Woche</span>${stand && stand.wort === 'diese Woche' && html`<b>${stand.ist} von ${stand.soll}</b>`}</div>
+      <div class="h-woche">
+        ${wocheAb(montagVon(tag)).map((d, i) => html`<${TagKreis} key=${d} habit=${habit} tag=${d} kopf=${WOCHENTAG_BUCHSTABEN[i]} />`)}
+      </div>
+
+      ${(lage === 'offen' || ausgelassen) && html`
+        <button class="h-auslassen" type="button" onClick=${auslassen}>
+          <${Icon} name=${ausgelassen ? 'undo-2' : 'skip-forward'} groesse=${16} /> ${ausgelassen ? 'Heute ausgelassen. Zurücknehmen' : 'Heute auslassen'}
+        </button>
+      `}
+      ${tagOffen && html`<${HabitTagBlatt} habitId=${habit.id} tag=${tag} onSchliessen=${() => setTagOffen(false)} />`}
+    </section>
+  `;
+}
+
+function Auswertung({ habit, tag }) {
+  const q = habits.quote(habit, tag);
+  const st = habits.statistik(habit, tag);
+  const stand = habits.periodenStand(habit, tag);
+  const tage = (zahl) => (zahl === 1 ? '1 Tag' : `${zahl} Tage`);
+  const einheit = habit.menge && habit.menge.einheit ? ` ${habit.menge.einheit}` : '';
+  const prozent = q ? Math.round(q.anteil * 100) : null;
+  const zeilen = [['Erledigt insgesamt', tage(st.erfuellteTage)]];
+  if (stand) zeilen.push([stand.wort === 'diese Woche' ? 'Diese Woche' : 'Dieser Monat', `${stand.ist} von ${stand.soll}`]);
+  else zeilen.push(['Diesen Monat erledigt', tage(st.dieserMonat)]);
+  if (habit.menge) {
+    zeilen.push(['Menge insgesamt', `${habits.zahlText(st.summe)}${einheit}`]);
+    zeilen.push(['Schnitt je Tag mit Eintrag', `${habits.zahlText(st.schnitt)}${einheit}`]);
+  }
+  return html`
+    <section class="abschnitt">
+      <div class="abschnitt-kopf"><h2>Auswertung</h2><span>seit ${datumKurz(datumAusText(st.seit))}</span></div>
+      <dl class="h-zahlen">
+        <div class="h-quote">
+          <dt>Quote${q ? `, ${q.zeitraum}` : ''}</dt><dd>${q ? `${prozent} %` : 'Noch offen'}</dd>
+          ${q && html`<span class="menge-balken" aria-hidden="true"><i style=${`width:${prozent}%`}></i></span>`}
+        </div>
+        ${zeilen.map(([name, wert]) => html`<div><dt>${name}</dt><dd>${wert}</dd></div>`)}
+      </dl>
+    </section>
   `;
 }
 
@@ -301,7 +398,7 @@ function Verlauf({ habit, tag }) {
         <h2>Verlauf</h2>
         <span>${spanneLesbar(ersterMontag, letzterTag)}</span>
       </div>
-      <div class="karte verlauf">
+      <div class="verlauf">
         <div class="heat" style=${`--wochen:${WOCHEN}`}>
           <div class="heat-monate" aria-hidden="true">
             <span></span>
@@ -340,7 +437,7 @@ function Verlauf({ habit, tag }) {
         <p class="feld-hinweis">Tippe einen Tag an, um ihn nachzutragen oder zu ändern.</p>
       </div>
 
-      ${offenerTag && html`<${HabitTagBlatt} habit=${habit} tag=${offenerTag} onSchliessen=${() => setOffenerTag(null)} />`}
+      ${offenerTag && html`<${HabitTagBlatt} habitId=${habit.id} tag=${offenerTag} onSchliessen=${() => setOffenerTag(null)} />`}
     </section>
   `;
 }

@@ -80,16 +80,22 @@ export function setzeErreicht(ziel, erreicht) {
   store.aendern(ziel.id, { erreichtAm: erreicht ? jetztIso() : null });
 }
 
+// "noch 90 Tage", "bis heute", "seit 13 Tagen überfällig". Leer ohne Zieldatum und bei erreichten Zielen.
+export function restText(ziel, tag = heute()) {
+  if (!ziel.zieldatum || ziel.erreichtAm) return '';
+  const tage = tageZwischen(tag, ziel.zieldatum);
+  if (tage === 0) return 'bis heute';
+  if (tage === 1) return 'noch 1 Tag';
+  if (tage > 1) return `noch ${tage} Tage`;
+  return `seit ${tage === -1 ? '1 Tag' : `${-tage} Tagen`} überfällig`;
+}
+
 // "bis 12.02.2027, noch 90 Tage" / "bis heute" / "bis 01.11.2026, seit 13 Tagen überfällig"
 export function fristText(ziel, tag = heute()) {
   if (!ziel.zieldatum) return '';
-  const datum = datumKurz(datumAusText(ziel.zieldatum));
-  if (ziel.erreichtAm) return `bis ${datum}`;
-  const tage = tageZwischen(tag, ziel.zieldatum);
-  if (tage === 0) return 'bis heute';
-  if (tage === 1) return `bis ${datum}, noch 1 Tag`;
-  if (tage > 1) return `bis ${datum}, noch ${tage} Tage`;
-  return `bis ${datum}, seit ${tage === -1 ? '1 Tag' : `${-tage} Tagen`} überfällig`;
+  const rest = restText(ziel, tag);
+  if (rest === 'bis heute') return rest;
+  return [`bis ${datumKurz(datumAusText(ziel.zieldatum))}`, rest].filter(Boolean).join(', ');
 }
 
 export function istUeberfaellig(ziel, tag = heute()) {

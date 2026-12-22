@@ -30,6 +30,7 @@
   --tinte-leise: #6e6e73; /* Nebentext */
   --tinte-blass: #a9a9ae; /* Erledigtes, Platzhalter */
   --linie: #e7e8eb;
+  --strich: #c6c7cd;      /* gestrichelte Ränder: „Neue Liste“, „+ Aufgabe“ */
   --gold: #82a886;       /* Name aus der Zeit vor 10.2.0: Grün für Erledigtes, Streaks, Fortschritt */
   --gold-zart: #e6f0e5;
   --gefahr: #c0675b;     /* Pastellrot */
@@ -339,6 +340,9 @@ strong { font-weight: 500; }
 .wahl button { min-height: 40px; border-radius: 999px; font-size: 15px; font-weight: 500; color: var(--tinte-leise); }
 /* Ausgewählt: schwarze Pille */
 .wahl button.aktiv { background: var(--akzent); color: #fff; }
+/* Zwei Möglichkeiten direkt unter der Menüleiste: schmal und mittig, damit es nicht wie ein zweites Menü wirkt */
+.wahl.schmal { align-self: center; width: 232px; }
+.wahl.schmal button { min-height: 36px; font-size: 14.5px; }
 
 /* Kleine runde Auswahlknöpfe */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -430,19 +434,22 @@ strong { font-weight: 500; }
 }
 .aufgabe-titel { display: flex; align-items: center; gap: 7px; font-size: 16.5px; font-weight: 400; line-height: 1.3; overflow-wrap: anywhere; }
 .aufgabe-titel .icon { color: var(--tinte-leise); }
-.aufgabe-meta { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 13.5px; color: var(--tinte-leise); }
-.aufgabe-meta > span { display: inline-flex; align-items: center; gap: 4px; }
-.aufgabe-meta .warnung { color: var(--gefahr); }
-.aufgabe-meta .gold { color: var(--gold); }
-.aufgabe-meta .mittel { color: var(--orange); }
 .farb-tupfer { flex: none; width: 9px; height: 9px; border-radius: 50%; }
+
+/* Angaben unter dem Titel: ruhiger Text mit Punkten dazwischen (seit 10.4.0, bausteine/karten-teile.js) */
+.angaben { font-size: 13.5px; line-height: 1.4; color: var(--tinte-leise); overflow-wrap: anywhere; }
+.angaben .teil { display: inline-block; max-width: 100%; }
+.angaben i { font-style: normal; color: var(--tinte-blass); }
+.angaben .icon { display: inline-block; vertical-align: -2px; }
+.angaben .farb-tupfer { display: inline-block; width: 8px; height: 8px; margin-right: 5px; vertical-align: 0.5px; }
+.angaben .warnung { color: var(--gefahr); }
+.angaben .gold { color: var(--gold); }
+.angaben .mittel { color: var(--orange); }
 
 .aufgabe.erledigt .aufgabe-titel { color: var(--tinte-blass); text-decoration: line-through; text-decoration-color: var(--zart-3); }
 .aufgabe.erledigt .aufgabe-titel .icon,
-.aufgabe.erledigt .aufgabe-meta,
-.aufgabe.erledigt .aufgabe-meta .warnung,
-.aufgabe.erledigt .aufgabe-meta .gold,
-.aufgabe.erledigt .aufgabe-meta .mittel { color: var(--tinte-blass); }
+.aufgabe.erledigt .angaben,
+.aufgabe.erledigt .angaben span { color: var(--tinte-blass); }
 
 .aufgabe-neben { flex: none; display: flex; align-items: center; min-height: 46px; }
 .aufgabe-neben button {
@@ -509,10 +516,27 @@ strong { font-weight: 500; }
 
 .leiste { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin: -8px 0 -12px; padding: 0 2px; }
 
-/* Schnelle Eingabe (Merkliste) */
+/* Schnelle Eingabe (Tagesroutinen, Mengen) */
 .schnell-eingabe { display: flex; gap: 8px; }
 .schnell-eingabe .feld { flex: 1; }
 .schnell-eingabe .knopf { flex: none; width: 50px; padding: 0; }
+
+/* Eingabezeile oben in einer Karte: graues Feld und schwarzes Plus (Tag im Kalender, Listen, Merkliste) */
+.eingabe-zeile { width: 100%; display: flex; align-items: center; gap: 8px; }
+.eingabe-zeile input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--zart);
+  font-size: 16px; /* kleiner würde das iPhone beim Antippen hineinzoomen */
+}
+.eingabe-zeile input::placeholder { color: var(--tinte-blass); }
+.eingabe-zeile input:focus { outline: none; box-shadow: 0 0 0 1.5px var(--akzent); }
+.eingabe-zeile button { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; background: var(--akzent); color: #fff; }
+.eingabe-zeile button:active { background: var(--akzent-tief); }
 
 /* ---------- Leere Bereiche und Platzhalter ---------- */
 
@@ -561,39 +585,6 @@ strong { font-weight: 500; }
   font-size: 14px;
   color: var(--tinte-leise);
 }
-
-/* ---------- Übersicht: Kacheln ---------- */
-
-.kachel-raster { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
-.kachel {
-  min-height: 112px;
-  padding: 14px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  text-align: left;
-  background: var(--flaeche);
-  border-radius: var(--rund);
-  box-shadow: var(--schatten);
-}
-button.kachel:active { background: var(--zart); }
-.kachel strong { font-size: 16.5px; font-weight: 500; margin-top: auto; }
-.kachel-icon {
-  width: 40px;
-  height: 40px;
-  display: grid;
-  place-items: center;
-  border-radius: 12px;
-  background: var(--zart);
-  color: var(--tinte);
-  margin-bottom: 10px;
-}
-.kachel-zusatz { font-size: 13.5px; color: var(--tinte-leise); }
-.kachel.spaeter { background: transparent; box-shadow: none; }
-.kachel.spaeter strong { color: var(--tinte-blass); font-weight: 400; }
-.kachel.spaeter .kachel-icon { background: transparent; border: 1px solid var(--linie); color: var(--tinte-blass); }
-.kachel.spaeter .kachel-zusatz { color: var(--tinte-blass); }
 
 /* ---------- Formulare ---------- */
 
@@ -965,22 +956,6 @@ input[type='date'].feld::-webkit-date-and-time-value { text-align: left; }
 .raster-rahmen.tag .tag-kopf { flex-direction: row; flex-wrap: wrap; align-items: center; padding: 8px 8px 8px 6px; }
 .tag-kopf.ablage-ziel { background: var(--zart); }
 
-/* Tagesansicht: Aufgabe für diesen Tag, oben im Tageskopf */
-.kal-schnell { width: 100%; display: flex; align-items: center; gap: 8px; }
-.kal-schnell input {
-  flex: 1;
-  min-width: 0;
-  height: 36px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--zart);
-  font-size: 16px; /* kleiner würde das iPhone beim Antippen hineinzoomen */
-}
-.kal-schnell input::placeholder { color: var(--tinte-blass); }
-.kal-schnell input:focus { outline: none; box-shadow: 0 0 0 1.5px var(--akzent); }
-.kal-schnell button { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; background: var(--akzent); color: #fff; }
-.kal-schnell button:active { background: var(--akzent-tief); }
 .tag-kopf-datum { display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 30px; font-size: 13px; color: var(--tinte-leise); }
 .tag-kopf-datum strong {
   width: 28px;
@@ -1122,6 +1097,7 @@ input[type='date'].feld::-webkit-date-and-time-value { text-align: left; }
 .raster-rahmen.kompakt .stunden span { right: 4px; font-size: 10px; }
 .raster-rahmen.kompakt .block { border-radius: 5px; font-size: 10px; line-height: 1.18; }
 .raster-rahmen.kompakt .block strong { white-space: normal; overflow-wrap: anywhere; -webkit-hyphens: auto; hyphens: auto; text-overflow: clip; font-weight: 500; }
+.raster-rahmen.kompakt .block:not(.kurz) strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--zeilen, 3); }
 .raster-rahmen.kompakt .block.kurz { font-size: 10px; }
 .raster-rahmen.kompakt .block.kurz strong { white-space: nowrap; }
 .raster-rahmen.kompakt .block.kurz.termin { padding: 0 2px 0 3px; }
@@ -1256,12 +1232,12 @@ input[type='time'].feld::-webkit-date-and-time-value { text-align: center; }
 /* Zeilen: gedämpft heißt blass, aber nicht durchgestrichen (ausgelassen, Ziel erreicht, ruht) */
 .aufgabe.gedaempft .aufgabe-titel,
 .aufgabe.gedaempft .aufgabe-titel .icon,
-.aufgabe.gedaempft .aufgabe-meta,
-.aufgabe.gedaempft .aufgabe-meta .gold { color: var(--tinte-blass); }
-.aufgabe.habit.erledigt .aufgabe-meta .gold { color: var(--gold); }
+.aufgabe.gedaempft .angaben,
+.aufgabe.gedaempft .angaben .gold { color: var(--tinte-blass); }
+.aufgabe.habit.erledigt .angaben .gold { color: var(--gold); }
 div.aufgabe-haupt { cursor: default; }
 .haken-kreis.voll { background: var(--gold); border-color: var(--gold); }
-.mengen-kreis { display: block; }
+.mengen-kreis { display: block; width: 26px; height: 26px; }
 
 .agenda-zeile.vorbei { opacity: 0.5; }
 .zeile.vorbei .zeile-text strong, .zeile.vorbei .listen-icon { color: var(--tinte-blass); }
@@ -1282,22 +1258,6 @@ div.aufgabe-haupt { cursor: default; }
 .menge-felder label { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .menge-felder span { font-size: 14px; color: var(--tinte-leise); }
 .menge-felder .feld { width: 100%; }
-
-/* Auswertung: Kennzahlen in zwei Spalten */
-.zahlen-raster { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
-.zahlen-raster > div {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 13px 14px 14px;
-  border-radius: var(--rund-klein);
-  background: var(--flaeche);
-  box-shadow: var(--schatten-klein);
-}
-.zahlen-raster dt { display: flex; align-items: center; gap: 6px; font-size: 13.5px; line-height: 1.25; color: var(--tinte-leise); }
-.zahlen-raster dt .icon { color: var(--mittel); }
-.zahlen-raster dd { font-size: 22px; font-weight: 450; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.zahlen-raster .gold dd, .zahlen-raster .gold dt .icon { color: var(--gold); }
 
 /* Verlauf: eine Spalte je Woche, Montag oben */
 .verlauf { display: flex; flex-direction: column; gap: 10px; padding: 14px 12px 12px; }
@@ -1335,20 +1295,19 @@ div.aufgabe-haupt { cursor: default; }
 .zeile-haupt.blass strong, .zeile-haupt.blass .listen-icon { color: var(--tinte-blass); }
 .feld-hinweis .icon { vertical-align: -2px; }
 
-/* Leseansicht einer Notiz */
-.notiz-inhalt { display: flex; flex-direction: column; gap: 16px; padding: 18px 16px; }
-.notiz-text { display: flex; flex-direction: column; gap: 10px; font-size: 16.5px; line-height: 1.55; overflow-wrap: anywhere; }
-.notiz-text h3 { font-size: 20px; font-weight: 500; line-height: 1.25; margin-top: 4px; }
-.notiz-text h4 { font-size: 17px; font-weight: 600; line-height: 1.3; color: var(--tinte); margin-top: 2px; }
+/* Inhalt einer Notiz (das Blatt dazu steht weiter unten bei „Notizen im Dashboard-Look“) */
+.notiz-text { display: flex; flex-direction: column; font-size: 16.5px; line-height: var(--n-zeile); overflow-wrap: anywhere; }
+.notiz-text h3 { font-size: 21px; font-weight: 700; line-height: inherit; letter-spacing: -0.01em; }
+.notiz-text h4 { font-size: 17.5px; font-weight: 700; line-height: inherit; }
 .notiz-text strong { font-weight: 600; }
-.notiz-text ul, .notiz-text ol { display: flex; flex-direction: column; gap: 4px; padding-left: 22px; }
+.notiz-text ul, .notiz-text ol { padding-left: 22px; }
 .notiz-text ul { list-style: disc; }
 .notiz-text ol { list-style: decimal; }
 .notiz-text li::marker { color: var(--mittel); }
+.notiz-text .leerzeile { height: var(--n-zeile); }
 
-.notiz-haken { display: flex; flex-direction: column; }
-.notiz-haken li { display: flex; align-items: center; gap: 2px; margin-left: -10px; min-height: 40px; }
-.notiz-haken li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.notiz-haken li { display: flex; align-items: center; gap: 2px; min-height: 46px; }
+.notiz-haken li > span { flex: 1; min-width: 0; padding: 8px 0; line-height: 1.4; overflow-wrap: anywhere; }
 .notiz-haken li.erledigt > span { color: var(--tinte-blass); text-decoration: line-through; }
 
 .tab-rahmen { overflow-x: auto; -webkit-overflow-scrolling: touch; }
@@ -1361,36 +1320,7 @@ div.aufgabe-haupt { cursor: default; }
 .notiz-tabelle.eng th, .notiz-tabelle.eng td { padding: 6px 5px; }
 .notiz-tabelle th { background: var(--zart); font-weight: 500; }
 
-/* Schreiben */
-.schreib-block { display: flex; flex-direction: column; gap: 8px; }
-.schreib-kopf { display: flex; align-items: center; justify-content: space-between; min-height: 36px; }
-.schreib-kopf > span:first-child { font-size: 14px; font-weight: 500; color: var(--tinte-leise); }
-.schreib-knoepfe { display: flex; margin-right: -8px; }
-.schreib-knoepfe .knopf-rund { width: 38px; height: 36px; }
-.schreib-neu { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 4px; }
-.schreib-neu .chip, .tab-block .chip { display: inline-flex; align-items: center; gap: 5px; }
-
-.text-block { border: 1px solid #e3e4e8; border-radius: var(--rund-klein); background: var(--flaeche); overflow: hidden; }
-.format-leiste { display: flex; gap: 2px; padding: 4px 6px; border-bottom: 1px solid var(--linie); background: var(--zart); }
-.format-leiste button { width: 44px; height: 40px; display: grid; place-items: center; border-radius: 9px; color: var(--tinte); }
-.format-leiste button:active { background: var(--zart-2); }
-/* Das Textfeld wächst mit: Ein unsichtbarer Zwilling mit demselben Text bestimmt die Höhe. */
-.wachs { display: grid; }
-.wachs::after { content: attr(data-wert) ' '; visibility: hidden; white-space: pre-wrap; }
-.wachs > textarea, .wachs::after {
-  grid-area: 1 / 1 / 2 / 2;
-  min-width: 0;
-  min-height: 132px;
-  padding: 12px 14px;
-  border: 0;
-  border-radius: 0;
-  font: inherit;
-  font-size: 16.5px;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-.wachs > textarea { resize: none; overflow: hidden; background: transparent; box-shadow: none; }
-
+/* Tabelle bearbeiten */
 .tab-block { display: flex; flex-direction: column; gap: 10px; }
 .tab-bearbeiten { border-collapse: separate; border-spacing: 4px; margin: -4px; }
 .tab-bearbeiten td { padding: 0; }
@@ -1399,15 +1329,7 @@ div.aufgabe-haupt { cursor: default; }
 .tab-bearbeiten .tab-knopf { text-align: center; }
 .tab-bearbeiten .tab-knopf .knopf-rund { width: 36px; height: 36px; margin: 0 auto; }
 
-/* Messwert-Tracker */
-.wert-neu { display: grid; grid-template-columns: 1.25fr 1fr 50px; gap: 10px; align-items: end; padding: 14px; }
-.wert-neu label { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.wert-neu label span { font-size: 14px; color: var(--tinte-leise); }
-.wert-neu .feld { width: 100%; min-width: 0; }
-.wert-neu .knopf { width: 50px; padding: 0; }
-.wert-neu .fehlertext { grid-column: 1 / -1; }
-.wert-zeile .zeile-zahl { font-size: 16.5px; color: var(--tinte); font-variant-numeric: tabular-nums; }
-.kurve-karte { padding: 12px 8px 6px; }
+/* Verlaufskurve eines Trackers */
 .kurve { display: block; width: 100%; height: auto; }
 .kurve-linie { stroke: var(--linie); stroke-width: 1; }
 .kurve-zahl { font-size: 10.5px; fill: var(--tinte-leise); font-variant-numeric: tabular-nums; }
@@ -1445,15 +1367,6 @@ div.aufgabe-haupt { cursor: default; }
 .pin-taste.leise { background: transparent; box-shadow: none; color: var(--tinte-leise); }
 .pin-taste:disabled { opacity: 0.3; }
 
-/* Suche */
-.such-feld { position: relative; display: flex; align-items: center; }
-.such-feld > .icon { position: absolute; left: 14px; color: var(--tinte-blass); pointer-events: none; }
-.such-feld .feld { flex: 1; min-width: 0; padding-left: 44px; padding-right: 46px; -webkit-appearance: none; appearance: none; }
-.such-feld .feld::-webkit-search-cancel-button { display: none; }
-.such-feld .knopf-rund { position: absolute; right: 2px; }
-.such-hinweis { margin-top: -6px; font-size: 15px; }
-.wachs > textarea:focus { box-shadow: none; }
-.text-block:focus-within { border-color: var(--akzent); box-shadow: 0 0 0 3px rgba(28, 28, 30, 0.12); }
 
 /* ==========================================================================
    Zyklus und Ziele (ab Etappe 7)
@@ -1461,16 +1374,12 @@ div.aufgabe-haupt { cursor: default; }
 
 .warnung { color: var(--gefahr); }
 
-/* Zyklus */
-.zyklus-stand { display: flex; flex-direction: column; gap: 10px; padding: 18px 16px; }
-.zyklus-stand h2 { font-size: 24px; font-weight: 500; line-height: 1.2; }
-.zyklus-stand > p { font-size: 15.5px; color: var(--tinte-leise); }
-.zyklus-stand .zyklus-tag { font-size: 14px; font-weight: 500; color: var(--gold); }
-.zyklus-stand .zyklus-merk { display: flex; gap: 6px; align-items: flex-start; font-size: 14.5px; color: var(--tinte); }
-.zyklus-merk .icon { flex: none; margin-top: 3px; }
-.zyklus-hinweis { font-size: 14px; line-height: 1.45; }
-
-.phasen { display: flex; flex-direction: column; gap: 10px; padding-top: 6px; }
+/* Phasen des Zyklus in Pastell: Ring auf der Seite, Streifen auf der Kachel in der Übersicht */
+:root { --phase-menstruation: #d9998f; --phase-follikel: #bcd3e8; --phase-eisprung: #82a886; --phase-luteal: #d3c5e6; }
+.phase-menstruation { background: var(--phase-menstruation); }
+.phase-follikel { background: var(--phase-follikel); }
+.phase-eisprung { background: var(--phase-eisprung); }
+.phase-luteal { background: var(--phase-luteal); }
 .phasen-balken { position: relative; display: flex; gap: 2px; height: 12px; }
 .phasen-balken i { display: block; min-width: 0; border-radius: 3px; }
 .phasen-balken i:first-child { border-radius: 6px 3px 3px 6px; }
@@ -1485,45 +1394,6 @@ div.aufgabe-haupt { cursor: default; }
   background: var(--tinte);
   box-shadow: 0 0 0 2px var(--flaeche);
 }
-/* Phasen in Pastell (bis 10.1.0 Sand- und Brauntöne) */
-.phase-menstruation { background: #d9998f; }
-.phase-follikel { background: #bcd3e8; }
-.phase-eisprung { background: var(--gold); }
-.phase-luteal { background: #d3c5e6; }
-.phasen-namen { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12.5px; color: var(--tinte-leise); }
-.phasen-namen span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
-.phasen-namen span.aktiv { color: var(--tinte); font-weight: 500; }
-.phasen-namen i { width: 9px; height: 9px; border-radius: 50%; }
-
-/* Ziele */
-.ziel-liste { display: flex; flex-direction: column; gap: 10px; }
-.ziel-karte {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 15px 16px 14px;
-  border-radius: var(--rund);
-  background: var(--flaeche);
-  box-shadow: var(--schatten);
-  text-align: left;
-}
-.ziel-karte:active { background: var(--zart); }
-.ziel-kopf { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.ziel-kopf strong { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: 17.5px; font-weight: 500; line-height: 1.25; overflow-wrap: anywhere; }
-.ziel-kopf strong .icon { flex: none; color: var(--gold); }
-.ziel-prozent { flex: none; font-size: 15px; font-weight: 600; color: var(--tinte); font-variant-numeric: tabular-nums; }
-.ziel-balken { height: 8px; border-radius: 4px; background: var(--zart-2); overflow: hidden; }
-.ziel-balken i { display: block; height: 100%; border-radius: 4px; background: var(--gold); transition: width 0.2s ease; }
-.ziel-meta { display: flex; flex-wrap: wrap; gap: 3px 14px; font-size: 13.5px; color: var(--tinte-leise); }
-.ziel-meta span { display: inline-flex; align-items: center; gap: 6px; }
-.ziel-meta .warnung { color: var(--gefahr); }
-.ziel-karte.erreicht strong, .ziel-karte.erreicht .ziel-prozent { color: var(--tinte-leise); }
-
-.ziel-stand { display: flex; flex-direction: column; gap: 10px; padding: 18px 16px; }
-.ziel-stand .ziel-gross { font-size: 34px; font-weight: 450; line-height: 1; font-variant-numeric: tabular-nums; }
-.ziel-stand > p:last-child { font-size: 15px; color: var(--tinte-leise); }
-.ziel-stand.erreicht .ziel-gross { color: var(--gold); }
 
 /* Auswahl zum Verknüpfen */
 .auswahl-zeile { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 14px; text-align: left; }
@@ -1536,8 +1406,7 @@ div.aufgabe-haupt { cursor: default; }
    ========================================================================== */
 
 .board-seite { height: 100%; display: flex; flex-direction: column; }
-.board-kopf { flex: none; display: flex; flex-direction: column; gap: 14px; padding: 20px var(--rand) 10px; }
-.board-kopf .leiste { margin: -8px 0 -4px; }
+.board-kopf { flex: none; display: flex; flex-direction: column; gap: 14px; padding: 4px 14px 12px; }
 .board { position: relative; flex: 1; min-height: 0; display: flex; }
 
 /* Die Spalten scrollen seitlich, jede Spalte in sich hoch und runter. */
@@ -1546,13 +1415,13 @@ div.aufgabe-haupt { cursor: default; }
   min-width: 0;
   display: flex;
   align-items: stretch;
-  gap: 12px;
-  padding: 4px var(--rand) calc(var(--unten-sicher) + 16px);
+  gap: 10px;
+  padding: 2px 14px calc(var(--unten-sicher) + 16px);
   overflow-x: auto;
   overflow-y: hidden;
   overscroll-behavior-x: contain;
   scroll-snap-type: x proximity;
-  scroll-padding-left: var(--rand);
+  scroll-padding-left: 14px;
   scrollbar-width: none;
 }
 .board-spalten::-webkit-scrollbar { display: none; }
@@ -1566,20 +1435,21 @@ div.aufgabe-haupt { cursor: default; }
   min-height: 0;
   display: flex;
   flex-direction: column;
-  border-radius: var(--rund);
-  background: rgba(28, 28, 30, 0.045);
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.5); /* helle Fläche, die Karten darin sind weiß (seit 10.4.0) */
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.85), var(--schatten-klein);
   scroll-snap-align: start;
 }
-.board-spalte-kopf { flex: none; display: flex; align-items: center; gap: 8px; padding: 4px 2px 0 14px; }
-.board-spalte-kopf h2 { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; font-size: 15.5px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-spalte-kopf { flex: none; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 4px 4px 0 16px; }
+.board-spalte-kopf h2 { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; font-size: 17px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .board-spalte-kopf h2 .icon { flex: none; color: var(--gold); }
 .board-spalte-kopf > span { font-size: 14px; color: var(--tinte-leise); font-variant-numeric: tabular-nums; }
-/* Ziel und Einfügemarke beim Ziehen: schwarz (bis 10.1.0 gold) */
-.board-spalte.ablage-ziel { box-shadow: inset 0 0 0 2px var(--akzent); }
+/* Beim Ziehen: schwarzer Rand um die Spalte unter dem Finger, schwarze Linie an der Einfügestelle */
+.board-spalte.ablage-ziel { box-shadow: inset 0 0 0 1.5px var(--akzent), var(--schatten-klein); }
 
 .board-karten {
-  flex: 1;
-  min-height: 64px;
+  flex: 0 1 auto; /* so hoch wie die Karten, damit „+ Aufgabe“ gleich darunter steht */
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1615,15 +1485,26 @@ div.aufgabe-haupt { cursor: default; }
 .k-karte.wird-gezogen { opacity: 0.35; }
 .k-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 10px 0 10px; text-align: left; }
 .k-text strong { font-size: 15.5px; font-weight: 450; line-height: 1.3; overflow-wrap: anywhere; }
-.k-meta { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 12.5px; color: var(--tinte-leise); }
-.k-meta span { display: inline-flex; align-items: center; gap: 4px; }
-.k-meta .gold { color: var(--gold); }
-.k-meta .mittel { color: var(--orange); }
+.k-text .angaben { font-size: 13px; }
 .k-mehr { flex: none; width: 38px; height: 40px; display: grid; place-items: center; color: var(--tinte-blass); }
 .k-karte.erledigt strong { color: var(--tinte-blass); text-decoration: line-through; }
-.k-karte.erledigt .k-meta { color: var(--tinte-blass); }
+.k-karte.erledigt .angaben, .k-karte.erledigt .angaben span { color: var(--tinte-blass); }
 
-.board-neu { flex: none; display: flex; align-items: center; gap: 6px; min-height: 46px; padding: 0 14px; font-size: 15px; font-weight: 500; color: var(--tinte); }
+.board-neu {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 46px;
+  margin: 0 8px 8px;
+  border: 1.5px dashed var(--strich);
+  border-radius: 14px;
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--tinte-leise);
+}
+.board-neu:active { background: var(--leise-flaeche); }
 .board-spalte-neu {
   flex: none;
   align-self: flex-start;
@@ -1633,11 +1514,11 @@ div.aufgabe-haupt { cursor: default; }
   align-items: center;
   justify-content: center;
   gap: 6px;
-  border-radius: var(--rund);
-  border: 1px dashed var(--zart-3);
-  font-size: 15px;
+  border-radius: 22px;
+  border: 1.5px dashed var(--strich);
+  font-size: 14.5px;
   font-weight: 500;
-  color: var(--akzent);
+  color: var(--tinte-leise);
   scroll-snap-align: start;
 }
 
@@ -1688,7 +1569,7 @@ div.aufgabe-haupt { cursor: default; }
 [data-lang] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 [data-lang] * { -webkit-touch-callout: none; }
 /* Leichte Hervorhebung, solange der Finger ruht */
-li.lang-druck, li.lang-druck > .zeile-haupt, li.lang-druck .aufgabe-zeile, li.lang-druck .agenda-zeile, li.lang-druck .ziel-karte {
+li.lang-druck, li.lang-druck > .zeile-haupt, li.lang-druck .aufgabe-zeile, li.lang-druck .agenda-zeile {
   background-color: var(--leise-flaeche) !important;
   transition: background-color 0.3s ease;
 }
@@ -1919,3 +1800,504 @@ li.lang-druck, li.lang-druck > .zeile-haupt, li.lang-druck .aufgabe-zeile, li.la
 .dashboard .hinweis-karte .knopf { min-height: 44px; }
 
 .dashboard .heute-fuss .knopf-text { color: var(--tinte-leise); }
+
+/* ==========================================================================
+   Aufgaben, Listen und Merkliste im Dashboard-Look (ab 10.4.0)
+   Titel, Anzahl und kleines Plus stehen in der Karte. Das Board hat seinen eigenen Abschnitt weiter oben.
+   ========================================================================== */
+
+.seite.karten { padding: 4px 14px calc(var(--unten-sicher) + 36px); gap: 14px; }
+.seite-text { padding: 0 4px; }
+
+.karten > .abschnitt { gap: 0; padding: 4px 4px 6px; border-radius: 22px; background: var(--flaeche); box-shadow: var(--schatten); }
+.karten > .abschnitt > .abschnitt-kopf { align-items: center; min-height: 50px; padding: 6px 8px 2px 14px; }
+.karten .abschnitt-kopf h2 { font-size: 18px; font-weight: 600; color: var(--tinte); letter-spacing: -0.005em; }
+.karten .abschnitt-kopf h2.warnung { color: var(--gefahr); }
+.karten .abschnitt-kopf span { color: var(--tinte-leise); font-variant-numeric: tabular-nums; }
+.karten .abschnitt-kopf > span:last-child:not(.kopf-rechts) { padding-right: 8px; }
+.karten .abschnitt-kopf > .kopf-rechts { flex: none; align-items: center; gap: 10px; padding-right: 2px; }
+.karten > .abschnitt > .eingabe-zeile { padding: 9px 8px 7px 10px; }
+
+/* Listen in der Karte: ohne eigenen Rahmen, feine eingerückte Trennlinien wie im Tab „Heute“ */
+.karten > .abschnitt > .gruppe { background: transparent; border-radius: 0; box-shadow: none; }
+.karten > .abschnitt > .gruppe > li + li {
+  border-top: 0;
+  background-image: linear-gradient(#ededf0, #ededf0);
+  background-repeat: no-repeat;
+  background-position: 46px 0;
+  background-size: calc(100% - 58px) 1px;
+}
+.karten > .abschnitt > .gruppe > .zeile + .zeile { background-position: 62px 0; background-size: calc(100% - 74px) 1px; }
+.karten > .u-bereiche > .gruppe > .zeile + .zeile { background-position: 56px 0; background-size: calc(100% - 68px) 1px; }
+.karten > .abschnitt .leer-zeile { padding: 6px 14px 14px; }
+.karten li.lang-druck, .karten li.lang-druck .aufgabe-zeile { border-radius: 14px; }
+
+.karte-plus { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--akzent); color: #fff; }
+.karte-plus:active { background: var(--akzent-tief); }
+/* Aufklappen unten in der Karte, bündig mit den Titeln */
+.karte-mehr { align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; min-height: 44px; margin-left: 42px; padding: 0 4px; font-size: 14.5px; font-weight: 500; color: var(--tinte-leise); }
+
+.pille-weiss {
+  flex: none;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--flaeche);
+  box-shadow: var(--schatten-klein);
+  color: var(--tinte);
+  font-size: 14.5px;
+  font-weight: 500;
+}
+.pille-weiss:active { background: var(--zart); }
+.gestrichelt {
+  width: 100%;
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 1.5px dashed var(--strich);
+  border-radius: 22px;
+  color: var(--tinte-leise);
+  font-size: 15px;
+  font-weight: 500;
+}
+.gestrichelt:active { background: var(--leise-flaeche); }
+
+/* ---------- Listen als Kacheln ---------- */
+
+.l-kacheln { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.l-kacheln > li { min-width: 0; display: flex; border-radius: 22px; }
+.l-kachel {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 13px 14px;
+  border-radius: 22px;
+  background: var(--flaeche);
+  box-shadow: var(--schatten);
+  text-align: left;
+}
+.l-kachel:active, .l-kacheln > li.lang-druck .l-kachel { background: var(--zart); }
+.l-kachel-kopf { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 11px; }
+.l-kachel-kopf b { padding: 2px 2px 0 0; font-size: 22px; font-weight: 600; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+/* Icon in der Farbe der Kategorie (--k), sonst grau */
+.l-icon {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--k, #9c9da3) 24%, #fff);
+  color: color-mix(in srgb, var(--k, #6e6e73) 45%, #1c1c1e);
+}
+.l-kachel strong { font-size: 16.5px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.l-kachel-kategorie { display: flex; align-items: center; min-width: 0; margin: 3px 0 10px; font-size: 13px; color: var(--tinte-leise); }
+.l-kachel-kategorie .farb-tupfer { width: 8px; height: 8px; margin-right: 6px; }
+/* Vorschau steht unten in der Kachel, auch wenn der Name daneben zwei Zeilen braucht */
+.l-kachel-vorschau { min-width: 0; min-height: 47px; margin-top: auto; padding-top: 9px; display: flex; flex-direction: column; gap: 1px; font-size: 13px; line-height: 1.4; color: var(--tinte-leise); background: linear-gradient(#ededf0, #ededf0) 0 0 / 100% 1px no-repeat; }
+.l-kachel-vorschau span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- Kopf einer Liste ---------- */
+
+.l-kopf { display: flex; align-items: center; gap: 10px; min-height: 48px; }
+.l-kopf-text { flex: 1; min-width: 0; }
+.l-kopf-text h1 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 21px; font-weight: 600; line-height: 1.2; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.l-kopf-text .angaben { display: block; margin-top: 2px; }
+.l-kopf .pille-weiss { align-self: center; }
+
+/* ==========================================================================
+   Übersicht im Dashboard-Look (ab 10.5.0): Suche, Kacheln mit Inhalt, zwei Karten mit Zeilen
+   ========================================================================== */
+
+/* Suchfeld: weiße Pille, beim Tippen schwarz umrandet */
+.u-suche { display: flex; align-items: center; gap: 9px; padding: 0 7px 0 17px; border-radius: 999px; background: var(--flaeche); box-shadow: var(--schatten); }
+.u-suche:focus-within { box-shadow: 0 0 0 1.5px var(--akzent), var(--schatten); }
+.u-suche > .icon { flex: none; color: var(--tinte-leise); }
+.u-suche input { flex: 1; min-width: 0; height: 46px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--tinte); font-size: 16.5px; -webkit-appearance: none; appearance: none; }
+.u-suche input::placeholder { color: var(--tinte-leise); }
+.u-suche input:focus { outline: none; }
+.u-suche input::-webkit-search-cancel-button { display: none; }
+.u-suche button { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: var(--zart); }
+.u-suche button:active { background: var(--zart-2); }
+
+/* Inhalt der Kacheln */
+.u-paar { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.u-paar > span { min-width: 0; }
+.u-paar em { flex: none; font-style: normal; font-size: 12.5px; font-weight: 500; color: var(--tinte); font-variant-numeric: tabular-nums; }
+.u-ziel { display: flex; flex-direction: column; gap: 3px; }
+.u-ziel + .u-ziel { margin-top: 3px; }
+.u-balken { display: block; height: 5px; border-radius: 3px; background: var(--zart-2); }
+.u-balken i { display: block; height: 100%; border-radius: 3px; background: var(--k); }
+.l-kachel-vorschau .phasen-balken { height: 8px; margin: 7px 0 4px; overflow: visible; }
+.l-kachel-vorschau .phasen-balken b { top: -4px; height: 16px; }
+
+/* Garten: Bild bis fast an den Rand der Kachel */
+.l-kacheln > .u-garten { padding: 7px 7px 13px; background: var(--flaeche); box-shadow: var(--schatten); }
+.u-garten .d-garten { flex: 1; gap: 0; }
+.u-garten .d-garten-bild { border-radius: 16px; }
+.u-garten .d-garten-level { margin-top: auto; padding: 9px 7px 7px; }
+.u-garten .d-garten-level strong { font-size: 16.5px; }
+.u-garten .d-garten-level span { font-size: 12.5px; }
+.u-garten .d-garten .ep-balken { margin: 0 7px; }
+
+/* Zeilen in „Planen“ und „Verwalten“ */
+.l-icon.klein { width: 32px; height: 32px; border-radius: 10px; }
+.u-bereiche .zeile-haupt { min-height: 50px; padding: 6px 10px 6px 12px; }
+.u-bereiche .zeile-text strong { font-size: 16px; }
+.u-bereiche .zeile-zahl { font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.u-bereiche .zeile-zahl.wichtig { color: var(--orange); font-weight: 500; }
+.u-punkte { flex: none; display: flex; gap: 5px; }
+.u-punkte i { width: 11px; height: 11px; border-radius: 50%; }
+
+/* ==========================================================================
+   Notizen im Dashboard-Look (ab 10.6.0): Notizen als kleine Blätter, liniertes Papier zum Lesen und Schreiben
+   ========================================================================== */
+
+:root { --n-zeile: 30px; --n-linie: #e4e6eb; --marker: #f7e6a0; }
+
+/* Kategorien zum Filtern */
+.n-filter { gap: 6px; }
+.n-filter .chip { min-height: 36px; padding: 0 10px; font-size: 14px; }
+.n-filter .farb-tupfer { width: 8px; height: 8px; }
+
+/* ---------- Kleine Blätter ---------- */
+
+.n-kacheln { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.n-kacheln > li { min-width: 0; display: flex; border-radius: 20px; }
+.n-kachel {
+  flex: 1;
+  min-width: 0;
+  min-height: 192px;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 14px 11px;
+  border-radius: 20px;
+  background: var(--flaeche);
+  box-shadow: var(--schatten);
+  text-align: left;
+}
+.n-kachel:active, .n-kacheln > li.lang-druck .n-kachel { background: var(--zart); }
+.n-kachel > strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-bottom: 5px; font-size: 16px; font-weight: 600; line-height: 1.22; overflow-wrap: anywhere; }
+/* Linien bis an den Rand der Kachel, jede unter einer Zeile */
+.n-zeilen { margin: 0 -14px; padding: 0 14px; font-size: 12.5px; line-height: 21px; color: #55555a; background: repeating-linear-gradient(transparent 0 20px, var(--n-linie) 20px 21px); }
+.n-zeilen > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.n-zeilen i { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border: 1.3px solid var(--strich); border-radius: 50%; vertical-align: -0.5px; }
+.n-zeilen i.an { border-color: var(--gold); background: var(--gold); }
+.n-leer { font-size: 13px; color: var(--tinte-blass); }
+.n-schloss { flex: 1; display: grid; place-items: center; color: var(--tinte-blass); }
+.n-wert { font-size: 13px; color: var(--tinte-leise); }
+.n-wert b { font-size: 24px; font-weight: 600; letter-spacing: -0.02em; color: var(--tinte); font-variant-numeric: tabular-nums; }
+.n-mini { display: block; width: 100%; height: auto; margin-top: 9px; }
+.n-mini polyline { fill: none; stroke: var(--akzent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.n-mini circle { fill: var(--gold); }
+.n-fuss { display: flex; align-items: center; gap: 8px; margin-top: auto; padding-top: 10px; font-size: 12px; color: var(--tinte-leise); }
+.n-fuss > span { flex: none; }
+.n-fuss > .n-kategorie { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.n-kategorie .farb-tupfer { display: inline-block; width: 8px; height: 8px; margin-right: 5px; }
+.n-kinder { display: inline-flex; align-items: center; gap: 3px; }
+
+/* ---------- Das Blatt ---------- */
+
+.papier { display: flex; flex-direction: column; padding: 20px 18px 0; border-radius: 22px; background: var(--flaeche); box-shadow: var(--schatten); overflow: hidden; }
+.papier > h1, .papier-titel { font-size: 25px; font-weight: 700; line-height: 1.2; letter-spacing: -0.015em; overflow-wrap: anywhere; }
+.papier-stand { margin: 5px 0 8px; font-size: 13px; color: var(--tinte-leise); }
+/* Linien bis an den Rand, jede am unteren Rand einer Textzeile */
+.papier .notiz-text, .papier-rest, .papier-leer, .papier-text {
+  margin: 0 -18px;
+  padding: 0 18px;
+  background: repeating-linear-gradient(transparent 0 calc(var(--n-zeile) - 1px), var(--n-linie) calc(var(--n-zeile) - 1px) var(--n-zeile));
+}
+.papier-rest { height: calc(var(--n-zeile) * 3); }
+.papier-leer { line-height: var(--n-zeile); color: var(--tinte-leise); }
+.papier .notiz-haken { margin: 0 -18px; }
+.papier .notiz-haken li { padding: 0 18px 0 8px; box-shadow: inset 0 -1px 0 var(--n-linie); }
+.papier .tab-rahmen.lesen { padding: 14px 0; }
+
+/* Formate im Text, auch in den kleinen Blättern */
+.papier mark, .n-zeilen mark { background: linear-gradient(transparent 8%, var(--marker) 8% 92%, transparent 92%); color: inherit; }
+.papier u { text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+.papier s { text-decoration-thickness: 1.5px; }
+.n-zeilen strong { font-size: inherit; font-weight: 600; }
+
+/* ---------- Schreiben ---------- */
+
+.pille-weiss.schwarz { background: var(--akzent); color: #fff; }
+.pille-weiss.schwarz:active { background: var(--akzent-tief); }
+/* Kategorie: weiße Pille, darüber liegt unsichtbar das Auswahlfeld des iPhones */
+.n-wahl { position: relative; max-width: 100%; padding: 0 11px 0 14px; }
+.n-wahl:focus-within { box-shadow: 0 0 0 1.5px var(--akzent), var(--schatten-klein); }
+.n-wahl .farb-tupfer { width: 8px; height: 8px; }
+.n-wahl > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.n-wahl > .icon { flex: none; color: var(--tinte-leise); }
+.n-wahl select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; }
+
+/* Formate: bleiben beim Scrollen oben stehen */
+.n-leiste { position: sticky; top: 0; z-index: 3; margin: -8px -14px; padding: 5px 14px 9px; background: linear-gradient(var(--grund) 75%, rgba(237, 238, 240, 0)); }
+.n-leiste > div { display: flex; padding: 2px 6px; border-radius: 999px; background: var(--flaeche); box-shadow: var(--schatten-klein); }
+.n-leiste button { flex: 1; height: 42px; display: grid; place-items: center; border-radius: 999px; color: var(--tinte); transition: color 0.15s ease; }
+.n-leiste button:active { background: var(--zart); }
+.n-leiste button:disabled { color: var(--tinte-blass); }
+
+/* Feld, das mit dem Text wächst: Der Zwilling (.wachs-bild) mit demselben Text gibt die Höhe vor.
+   Beide müssen in Schrift, Zeilenhöhe und Umbruch genau übereinstimmen. --feld-rand: siehe messeFeldRand. */
+.wachs { display: grid; margin: 0 calc(var(--feld-rand, 0px) * -1); }
+.wachs > textarea, .wachs-bild {
+  grid-area: 1 / 1 / 2 / 2;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.wachs > textarea { display: block; resize: none; overflow: hidden; color: var(--tinte); -webkit-appearance: none; appearance: none; }
+.wachs > textarea:focus { outline: none; }
+.wachs > textarea::placeholder { color: var(--tinte-blass); }
+.wachs-bild { padding: 0 var(--feld-rand, 0px); visibility: hidden; pointer-events: none; }
+.wachs-bild > div { min-height: var(--wachs-zeile); }
+/* Text auf dem Blatt: zu sehen ist der formatierte Zwilling, im Feld davor steht nur die Schreibmarke */
+.wachs.gemalt .wachs-bild { visibility: visible; }
+.wachs.gemalt > textarea { -webkit-text-fill-color: transparent; caret-color: var(--tinte); }
+.wachs.gemalt > textarea::placeholder { -webkit-text-fill-color: var(--tinte-blass); }
+.wachs-bild strong { font-weight: inherit; -webkit-text-stroke: 0.6px currentColor; }
+.wachs-bild .m-zeichen { color: var(--tinte-blass); -webkit-text-stroke: 0; }
+.wachs.papier-text { --wachs-zeile: var(--n-zeile); margin: 0 -18px; padding: 0 calc(18px - var(--feld-rand, 0px)); font-size: 16.5px; line-height: var(--n-zeile); }
+.papier-text > textarea { min-height: calc(var(--n-zeile) * 3); }
+.papier-titel { --wachs-zeile: 1.2em; margin-bottom: 8px; }
+
+.n-block-kopf { display: flex; align-items: center; min-height: 38px; margin-right: -8px; }
+.n-block-kopf > span { flex: 1; font-size: 13px; color: var(--tinte-blass); }
+.n-block-kopf button { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; color: var(--tinte-leise); }
+.n-block-kopf button:active { background: var(--zart); }
+.n-block-kopf button:disabled { opacity: 0.3; }
+.papier .bearbeit-liste { gap: 0; margin: 0 -18px; }
+.papier .bearbeit-liste li { min-height: 46px; padding: 0 8px; box-shadow: inset 0 -1px 0 var(--n-linie); }
+.papier .bearbeit-liste .feld { padding: 0; border: 0; border-radius: 0; background: none; font-size: 16.5px; }
+.papier .bearbeit-liste .feld:focus { box-shadow: none; }
+.papier .bearbeit-liste .knopf-rund { width: 40px; color: var(--tinte-blass); }
+.papier .bearbeit-liste .punkt-plus { width: 36px; height: 36px; margin-right: 2px; }
+.papier .tab-block { padding: 2px 0 8px; }
+.papier .tab-bearbeiten .feld { min-width: 82px; font-size: 16px; }
+.papier .tab-block .chips { gap: 6px; }
+.papier .tab-block .chip { gap: 4px; min-height: 38px; padding: 0 12px; background: var(--zart); box-shadow: none; font-size: 14px; }
+.papier .tab-block .chip.aktiv { background: var(--akzent); }
+.n-neu { display: flex; gap: 7px; padding: 16px 0 18px; }
+.n-neu .gestrichelt { min-height: 46px; gap: 4px; border-radius: 14px; font-size: 14px; }
+
+/* ---------- Messwert-Tracker ---------- */
+
+.wert-neu { display: grid; grid-template-columns: 1.2fr 1fr 44px; gap: 10px; align-items: end; padding: 2px 10px 10px 14px; }
+.wert-neu label { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.wert-neu label span { font-size: 13.5px; color: var(--tinte-leise); }
+.wert-neu .feld { min-width: 0; min-height: 44px; padding: 8px 12px; border-color: transparent; background-color: var(--zart); font-size: 16px; }
+.wert-neu .feld:focus { border-color: var(--akzent); background-color: var(--flaeche); }
+.wert-neu .fehlertext { grid-column: 1 / -1; }
+.n-verlauf > .wahl { margin: 2px 10px 4px; background: var(--zart); box-shadow: none; }
+.n-verlauf > .wahl button { min-height: 36px; font-size: 14px; }
+.n-stand { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 12px 14px 4px; }
+.n-stand > div { display: flex; flex-direction: column; }
+.n-stand > div + div { align-items: flex-end; }
+.n-stand strong { font-size: 32px; font-weight: 600; line-height: 1.1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.n-stand strong small { font-size: 17px; font-weight: 500; letter-spacing: 0; }
+.n-stand b { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.n-stand span { font-size: 13.5px; color: var(--tinte-leise); }
+.n-verlauf .kurve { padding: 0 4px; }
+.n-grenzen { margin: 2px 14px 8px; border-top: 1px solid #ededf0; }
+.n-grenzen > div { display: flex; justify-content: space-between; padding: 9px 0 3px; font-size: 14.5px; }
+.n-grenzen > div + div { padding-top: 3px; }
+.n-grenzen dt { color: var(--tinte-leise); }
+.n-grenzen dd { font-weight: 500; font-variant-numeric: tabular-nums; }
+.n-eintraege .zeile-haupt { min-height: 48px; padding: 4px 10px 4px 14px; }
+.n-eintraege .zeile-zahl { font-size: 16px; color: var(--tinte); font-variant-numeric: tabular-nums; }
+.karten > .abschnitt > .n-eintraege > .zeile + .zeile { background-position: 14px 0; background-size: calc(100% - 28px) 1px; }
+.n-eintraege + .karte-mehr { margin-left: 10px; }
+
+/* ==========================================================================
+   Habits im Dashboard-Look (ab 10.7.0): Woche als Tabelle, Mengen zum Antippen
+   ========================================================================== */
+
+/* Kreis eines Tages */
+.h-kreis { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; color: #fff; }
+.h-kreis.erledigt { background: var(--gold); }
+.h-kreis.offen { background: var(--flaeche); box-shadow: inset 0 0 0 1.8px var(--akzent); }
+.h-kreis.verpasst { background: #f1f1f4; box-shadow: inset 0 0 0 1px #d9dadf; }
+.h-kreis.kommt { background: #f4f4f6; }
+.h-kreis.ruhe { background: repeating-linear-gradient(135deg, #d5d6db 0 1.5px, #f5f5f7 1.5px 4.5px); }
+.h-kreis.nichts { background: radial-gradient(circle, #cfd0d5 0 2px, transparent 2.6px); }
+.h-tag { display: grid; place-items: center; border-radius: 14px; }
+.h-tag:not(:disabled):active .h-kreis { opacity: 0.6; }
+.h-tag.lang-druck, .h-zeile.lang-druck { background: var(--zart); border-radius: 14px; }
+
+/* ---------- Alle Habits: eine Zeile je Habit, eine Spalte je Tag ---------- */
+
+.karten > .h-tafel { padding: 10px 8px 6px; }
+.h-tafel-kopf { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 2px 8px; }
+.h-tafel-kopf h2 { font-size: 17px; font-weight: 600; letter-spacing: -0.005em; }
+.h-pfeil { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; background: var(--zart); }
+.h-pfeil:active { background: var(--zart-2); }
+.h-pfeil:disabled { opacity: 0.35; }
+.h-zeile { display: grid; grid-template-columns: minmax(0, 1fr) repeat(7, 28px); align-items: stretch; }
+.h-zeile + .h-zeile { background: linear-gradient(#ededf0, #ededf0) 6px 0 / calc(100% - 12px) 1px no-repeat; }
+.h-zeile > .h-tag { min-height: 56px; }
+.h-tage { padding-bottom: 7px; }
+.h-tage > span { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.h-tage small { font-size: 11px; color: var(--tinte-blass); }
+.h-tage b { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; font-size: 12.5px; font-weight: 500; color: var(--tinte-leise); font-variant-numeric: tabular-nums; }
+.h-tage .heute b { background: var(--akzent); color: #fff; }
+.h-name { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 6px 6px 4px; border-radius: 14px; text-align: left; }
+.h-name:active { background: var(--zart); }
+.h-name > span:last-child { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.h-name strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 14.5px; font-weight: 500; line-height: 1.2; overflow-wrap: anywhere; hyphens: auto; -webkit-hyphens: auto; }
+.h-name small { display: flex; align-items: center; gap: 3px; font-size: 12px; line-height: 1.25; color: var(--tinte-leise); }
+.h-name small.gold { color: #5f8a63; }
+.h-hinweis { padding: 8px 6px 6px; font-size: 12.5px; line-height: 1.35; color: var(--tinte-leise); }
+
+.karten .kopf-rechts > .zeilen-knopf { margin: 0; }
+
+/* ---------- Mengen zum Antippen ---------- */
+
+.h-symbole { display: flex; flex-wrap: wrap; --an: #5f8a63; --fuellung: rgba(130, 168, 134, 0.42); }
+.h-symbole.wasser { --an: #6b98b5; --fuellung: rgba(143, 185, 211, 0.62); }
+.h-symbole button { flex: 0 0 12.5%; max-width: 46px; height: 42px; display: grid; place-items: center; color: #c6c7cd; }
+.h-symbole .icon { transition: fill 0.15s ease, color 0.15s ease; }
+.h-symbole .an { color: var(--an); }
+.h-symbole .an .icon { fill: var(--fuellung); }
+.h-symbole button:not(:disabled):active { opacity: 0.6; }
+.aufgabe > .h-symbole { margin: -5px 14px 7px 40px; }
+.aufgabe.gedaempft > .h-symbole { opacity: 0.5; }
+
+/* ---------- Seite eines Habits ---------- */
+
+.karten > .h-stand { padding: 16px 16px 12px; }
+.h-streaks { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.h-streaks > div { display: flex; flex-direction: column; gap: 2px; }
+.h-streaks > div + div { align-items: flex-end; }
+.h-streaks strong { display: flex; align-items: center; gap: 6px; font-size: 32px; font-weight: 600; line-height: 1.1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.h-streaks strong .icon { color: var(--mittel); }
+.h-streaks .gold strong .icon { color: var(--gold); }
+.h-streaks b { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.h-streaks span { font-size: 13.5px; color: var(--tinte-leise); }
+.h-woche-name, .h-menge > p { display: flex; align-items: baseline; justify-content: space-between; margin-top: 16px; padding-top: 12px; border-top: 1px solid #ededf0; font-size: 14px; color: var(--tinte-leise); }
+.h-woche-name b, .h-menge > p b { font-size: 15px; font-weight: 500; color: var(--tinte); }
+.h-woche { display: grid; grid-template-columns: repeat(7, 1fr); margin: 6px -4px 0; }
+.h-woche .h-tag { gap: 5px; padding: 4px 0 6px; }
+.h-woche .h-tag > span { font-size: 12px; color: var(--tinte-blass); }
+.h-woche .h-tag.heute > span { font-weight: 700; color: var(--tinte); }
+.h-woche .h-kreis { width: 34px; height: 34px; }
+.h-woche .h-kreis .icon { width: 18px; height: 18px; }
+.h-menge .h-symbole { margin: 6px -4px -6px; }
+.h-menge .menge-balken { margin: 10px 0 12px; }
+.h-menge .zeilen-knopf { display: inline-flex; align-items: center; gap: 5px; margin: 0; }
+.h-auslassen { align-self: flex-start; display: inline-flex; align-items: center; gap: 7px; min-height: 40px; margin: 4px 0 0 -2px; padding: 0 4px; font-size: 14.5px; font-weight: 500; color: var(--tinte-leise); }
+.karten .verlauf { padding: 6px 14px 10px; }
+.h-zahlen { padding: 0 14px 10px; }
+.h-zahlen > div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; font-size: 15px; }
+.h-zahlen dt { color: var(--tinte-leise); }
+.h-zahlen dd { flex: none; font-weight: 500; font-variant-numeric: tabular-nums; }
+.h-zahlen > .h-quote { flex-wrap: wrap; padding-bottom: 10px; }
+.h-quote .menge-balken { flex: 0 0 100%; height: 6px; }
+
+/* ==========================================================================
+   Ziele und Zyklus im Dashboard-Look (ab 10.8.0)
+   ========================================================================== */
+
+/* ---------- Ring eines Ziels ---------- */
+
+.z-ring { flex: none; position: relative; width: 58px; height: 58px; display: grid; place-items: center; }
+.z-ring.gross { width: 116px; height: 116px; }
+.z-ring > svg:first-child { position: absolute; inset: 0; }
+.z-spur { stroke: var(--zart-2); }
+.z-wert { stroke: var(--gold); transition: stroke-dasharray 0.3s ease; }
+.z-ring > .icon { color: var(--gold); }
+.z-ring b { font-size: 16.5px; line-height: 1; font-weight: 600; letter-spacing: -0.02em; }
+.z-ring small { margin-left: 1px; font-size: 11px; font-weight: 500; }
+.z-ring.gross b { font-size: 31px; letter-spacing: -0.035em; }
+.z-ring.gross small { margin-left: 2px; font-size: 17px; }
+
+/* ---------- Kacheln ---------- */
+
+.z-kachel { min-height: 164px; padding-bottom: 12px; }
+.z-kachel > .z-ring { margin-bottom: 10px; }
+.z-kachel > strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; hyphens: auto; -webkit-hyphens: auto; }
+.z-kachel > .l-kachel-kategorie { margin-bottom: 0; }
+/* Stand und Frist stehen unten. Passen sie nicht nebeneinander, rückt die Frist in eine zweite Zeile, der Punkt dazwischen
+   verschwindet dann hinter dem linken Rand. */
+.z-fuss { margin-top: auto; padding-top: 9px; overflow: hidden; font-size: 13px; line-height: 1.4; color: var(--tinte-leise); font-variant-numeric: tabular-nums; }
+.z-fuss > span { display: flex; flex-wrap: wrap; margin-left: -11px; }
+.z-fuss > span > span { position: relative; padding-left: 11px; }
+.z-fuss > span > span::before { content: '·'; position: absolute; left: 4px; color: var(--tinte-blass); }
+.z-erreicht > h2 { margin: 8px 4px 10px; font-size: 18px; font-weight: 600; letter-spacing: -0.005em; }
+
+/* ---------- Ein Ziel ---------- */
+
+.z-seite .l-kopf-text h1 { -webkit-line-clamp: 5; } /* sonst steht der ganze Titel nirgends */
+.karten > .z-stand { flex-direction: row; align-items: center; gap: 18px; padding: 18px 16px; }
+.z-stand > div { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
+.z-stand strong { font-size: 24px; font-weight: 600; line-height: 1.15; letter-spacing: -0.02em; }
+.z-stand p { margin-top: 1px; font-size: 14.5px; line-height: 1.35; color: var(--tinte-leise); }
+.z-stand .zeilen-knopf { align-self: flex-start; margin: 12px 0 0; }
+.zeilen-knopf.schwarz { background: var(--akzent); color: #fff; }
+.zeilen-knopf.schwarz:active { background: var(--akzent-tief); }
+/* Neue Aufgabe: das Plus steht unter den Haken, der Text unter den Titeln */
+.z-neu { width: 100%; display: flex; align-items: center; gap: 14px; min-height: 48px; padding: 4px 12px 4px 16px; font-size: 15px; font-weight: 500; text-align: left; color: var(--tinte-leise); }
+.z-neu:active { color: var(--tinte); }
+
+/* ---------- Zyklus ---------- */
+
+.karten > .y-stand { align-items: center; padding: 20px 16px 16px; text-align: center; }
+.karten > .y-stand > h2 { margin-top: 14px; font-size: 22px; font-weight: 600; line-height: 1.2; letter-spacing: -0.01em; color: var(--tinte); }
+.y-stand > h2 + p { margin: 6px 4px 0; font-size: 15.5px; line-height: 1.45; color: var(--tinte-leise); }
+.y-stand > .knopf { margin-top: 16px; }
+.y-stand > .knopf + .knopf { margin-top: 10px; }
+.y-stand > .karte-icon { width: 56px; height: 56px; background: #f6e4e1; color: #b97a71; }
+/* Ring: die Phase von heute kräftig, die anderen blasser. Ohne Zykluslänge nur die graue Spur. */
+.y-ring { position: relative; width: 236px; height: 236px; display: grid; place-items: center; }
+.y-ring svg { position: absolute; inset: 0; }
+.y-ring circle { opacity: 0.5; }
+.y-ring .aktiv, .y-ring .y-punkt { opacity: 1; }
+.y-ring .y-spur { stroke: var(--zart-2); opacity: 1; }
+.y-ring .y-punkt { fill: #fff; stroke: var(--akzent); stroke-width: 4; }
+.y-ring p { display: flex; flex-direction: column; align-items: center; font-size: 14.5px; line-height: 1.3; color: var(--tinte-leise); }
+.y-ring strong { font-size: 62px; font-weight: 700; line-height: 1; letter-spacing: -0.04em; color: var(--tinte); }
+.y-legende { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px 12px; margin-top: 14px; font-size: 12.5px; color: var(--tinte-leise); }
+.y-legende span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.y-legende .aktiv { font-weight: 600; color: var(--tinte); }
+.y-legende i { width: 9px; height: 9px; border-radius: 50%; }
+.y-merk { align-self: stretch; display: flex; gap: 9px; margin-top: 14px; padding: 11px 13px; border-radius: 14px; background: var(--zart); font-size: 14.5px; line-height: 1.4; text-align: left; }
+.y-merk .icon { flex: none; margin-top: 1.5px; color: var(--orange); }
+
+/* Deine Zyklen: beide Durchschnitte, darunter je Zyklus ein Balken */
+.y-schnitt { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 2px 14px 12px; }
+.y-schnitt > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
+.y-schnitt dd { font-size: 22px; font-weight: 600; line-height: 1.25; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.y-schnitt dt { font-size: 13.5px; color: var(--tinte-leise); }
+
+.y-zyklen { padding: 0 4px 4px; }
+.y-zyklen > li { border-radius: 14px; }
+.y-zyklen button { width: 100%; padding: 8px 10px 9px; border-radius: 14px; text-align: left; }
+.y-zyklen button:active { background: var(--zart); }
+.y-zeile { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 7px; white-space: nowrap; font-size: 14px; color: var(--tinte-leise); font-variant-numeric: tabular-nums; }
+.y-zeile strong { font-size: 15px; font-weight: 500; color: var(--tinte); }
+.y-zeile span:last-child { margin-left: auto; }
+.y-balken { display: block; height: 10px; margin-top: 6px; border-radius: 5px; background: var(--zart-2); overflow: hidden; }
+.y-balken i { display: block; height: 100%; background: var(--phase-menstruation); }
+.y-balken.blass { background: var(--zart); }
+.y-zyklen + .karte-mehr { margin-left: 10px; }
+
+.y-einstellungen .zeile-text strong { font-size: 16px; }
+.karten > .y-einstellungen > .gruppe > .zeile + .zeile { background-position: 14px 0; background-size: calc(100% - 28px) 1px; }
+.y-einstellungen .zeile-zahl { font-variant-numeric: tabular-nums; }
+.y-hinweis { padding: 0 6px; font-size: 13.5px; line-height: 1.45; color: var(--tinte-leise); }

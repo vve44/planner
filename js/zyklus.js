@@ -21,21 +21,25 @@ export const PHASEN = [
   {
     wert: 'menstruation',
     name: 'Menstruation',
+    kurz: 'Menstruation',
     text: 'Ein neuer Zyklus beginnt. Viele haben in diesen Tagen weniger Energie und brauchen mehr Ruhe. Wenn es geht, plane etwas mehr Pausen ein.',
   },
   {
     wert: 'follikel',
     name: 'Follikelphase',
+    kurz: 'Follikel',
     text: 'Nach der Periode steigt bei vielen die Energie. Oft eine gute Zeit, um Neues anzufangen, zu planen und Anspruchsvolles anzugehen.',
   },
   {
     wert: 'eisprung',
     name: 'Eisprungphase',
+    kurz: 'Eisprung',
     text: 'Rund um den Eisprung fühlen sich viele besonders energiegeladen und offen für Kontakte.',
   },
   {
     wert: 'luteal',
     name: 'Lutealphase',
+    kurz: 'Luteal',
     text: 'In der zweiten Zyklushälfte lässt die Energie bei vielen langsam nach, gegen Ende sind Müdigkeit oder Stimmungsschwankungen möglich. Gewohntes und Angefangenes fallen oft leichter als Neues.',
   },
 ];
@@ -43,7 +47,7 @@ export const PHASEN = [
 export const LAENGE_MIN = 15;   // kürzeste und längste Zykluslänge, die als plausibel gilt
 export const LAENGE_MAX = 60;
 const PERIODE_STANDARD = 5;     // Dauer der Periode, solange es keine eigenen Daten gibt
-const PERIODE_OFFEN_MAX = 10;   // eine laufende Periode ohne Ende gilt höchstens so lange als Menstruation
+export const PERIODE_OFFEN_MAX = 10; // eine laufende Periode ohne Ende gilt höchstens so lange als Menstruation
 
 // ---------- Perioden ----------
 
@@ -122,9 +126,19 @@ export function phaseName(wert) {
   return PHASEN.find((p) => p.wert === wert).name;
 }
 
+// ---------- Phasen ----------
+
+// Die Phase eines Zyklustags bei bekannter Zykluslänge. blutung: so viele Tage dauert die Periode.
+function phaseAm(zyklustag, laenge, blutung) {
+  if (zyklustag <= blutung) return 'menstruation';
+  const eisprung = laenge - 14;
+  if (zyklustag < eisprung - 1) return 'follikel';
+  return zyklustag <= eisprung + 1 ? 'eisprung' : 'luteal';
+}
+
 // ---------- Stand an einem Tag ----------
 // Rückgabe null, wenn es noch keine Periode gibt. Sonst:
-//   { zyklustag, phase, laenge, eisprungTag, periode,
+//   { zyklustag, phase, laenge, periode,
 //     endeFehlt,        – die Periode läuft schon ungewöhnlich lange ohne eingetragenes Ende
 //     laengerAlsUeblich,– der Zyklus dauert schon länger als die übliche Länge
 //     veraltet,         – der letzte Beginn liegt zu lange zurück für eine Schätzung
@@ -139,7 +153,6 @@ export function stand(tag = heute()) {
     zyklustag,
     phase: null,
     laenge,
-    eisprungTag: null,
     periode,
     endeFehlt: false,
     laengerAlsUeblich: false,
@@ -164,28 +177,23 @@ export function stand(tag = heute()) {
     ergebnis.brauchtLaenge = true;
     return ergebnis;
   }
-  const eisprung = laenge.tage - 14;
-  ergebnis.eisprungTag = eisprung;
   ergebnis.laengerAlsUeblich = zyklustag > laenge.tage;
-  if (zyklustag < eisprung - 1) ergebnis.phase = 'follikel';
-  else if (zyklustag <= eisprung + 1) ergebnis.phase = 'eisprung';
-  else ergebnis.phase = 'luteal';
+  ergebnis.phase = phaseAm(zyklustag, laenge.tage, 0);
   return ergebnis;
 }
 
-// Anteile der vier Phasen an einem Zyklus, für den Balken (Tage je Phase).
+// Tage je Phase im laufenden Zyklus, für den Ring und den Streifen: { menstruation, follikel, eisprung, luteal, laenge }
+// Läuft die Periode noch, zählt die übliche Dauer, mindestens aber bis heute. So steht heute immer in der richtigen Phase.
 export function phasenTage(st) {
   if (!st || !st.laenge) return null;
   const laenge = st.laenge.tage;
-  const eisprung = laenge - 14;
-  const periode = st.periode.ende
-    ? tageZwischen(st.periode.beginn, st.periode.ende) + 1
-    : periodenDauer() || PERIODE_STANDARD;
-  const menstruation = Math.max(1, Math.min(periode, eisprung - 2));
-  const follikel = Math.max(0, eisprung - 2 - menstruation);
-  const eisprungTage = 3;
-  const luteal = Math.max(1, laenge - menstruation - follikel - eisprungTage);
-  return { menstruation, follikel, eisprung: eisprungTage, luteal, laenge };
+  let blutung = periodenDauer() || PERIODE_STANDARD;
+  if (st.periode.ende) blutung = tageZwischen(st.periode.beginn, st.periode.ende) + 1;
+  else if (st.phase === 'menstruation') blutung = Math.max(blutung, st.zyklustag);
+  else blutung = Math.min(blutung, PERIODE_OFFEN_MAX);
+  const tage = { menstruation: 0, follikel: 0, eisprung: 0, luteal: 0, laenge };
+  for (let tag = 1; tag <= laenge; tag += 1) tage[phaseAm(tag, laenge, blutung)] += 1;
+  return tage;
 }
 
 // Soll die Phase im Tagesbereich stehen? (Standard: ja)

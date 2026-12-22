@@ -1,12 +1,12 @@
-// Suche über Aufgaben, Termine, Notizen, Habits und Ziele.
+// Treffer der Suche über Listen, Aufgaben, Termine, Notizen, Habits und Ziele.
 // Von gesperrten Notizen wird nur der Titel durchsucht und gezeigt.
+// Das Suchfeld selbst steht seit 10.5.0 oben in der Übersicht (uebersicht.js).
 
-import { html, useState, useEffect, useRef } from '../../bibliothek/preact-htm.js';
+import { html, useState, Fragment } from '../../bibliothek/preact-htm.js';
 import { Icon } from '../bausteine/icon.js';
 import { oeffneAufgabe } from '../bausteine/aufgabe-blatt.js';
 import { TerminBlatt } from '../bausteine/termin-blatt.js';
 import { useDaten, geheZu } from '../haken.js';
-import * as store from '../store.js';
 import * as aufgaben from '../aufgaben.js';
 import * as termine from '../termine.js';
 import * as notizen from '../notizen.js';
@@ -14,8 +14,7 @@ import * as habits from '../habits.js';
 import * as ziele from '../ziele.js';
 import { tagLesbar } from '../hilfen.js';
 
-// Der zuletzt gesuchte Text bleibt stehen, wenn man aus einem Treffer zurückkommt.
-let letzteSuche = '';
+const MINDESTENS = 2; // ab so vielen Zeichen wird gesucht
 
 function enthaelt(texte, woerter) {
   const alles = texte.filter(Boolean).join('\n').toLowerCase();
@@ -25,6 +24,8 @@ function enthaelt(texte, woerter) {
 function suche(text) {
   const woerter = text.toLowerCase().split(/\s+/).filter(Boolean);
   if (!woerter.length) return null;
+
+  const gefundeneListen = aufgaben.projekte().filter((p) => enthaelt([p.name], woerter));
 
   const gefundeneAufgaben = aufgaben.alleAufgaben()
     .filter((a) => enthaelt([a.titel, a.notiz, ...(a.unteraufgaben || []).map((p) => p.text), ...(a.checkliste || []).map((p) => p.text)], woerter))
@@ -42,7 +43,10 @@ function suche(text) {
 
   const gefundeneZiele = ziele.alle().filter((z) => enthaelt([z.titel], woerter));
 
-  return { aufgaben: gefundeneAufgaben, termine: gefundeneTermine, notizen: gefundeneNotizen, habits: gefundeneHabits, ziele: gefundeneZiele };
+  return {
+    listen: gefundeneListen, aufgaben: gefundeneAufgaben, termine: gefundeneTermine,
+    notizen: gefundeneNotizen, habits: gefundeneHabits, ziele: gefundeneZiele,
+  };
 }
 
 function Treffer({ icon, titel, text, blass = false, lang = null, onClick }) {
@@ -60,23 +64,24 @@ function Treffer({ icon, titel, text, blass = false, lang = null, onClick }) {
   `;
 }
 
-export function Suche() {
+//   text        – der Suchbegriff
+//   onVerlassen – wird aufgerufen, bevor ein Treffer eine andere Seite öffnet
+export function SuchErgebnis({ text, onVerlassen }) {
   useDaten();
-  const [text, setText] = useState(letzteSuche);
   const [termin, setTermin] = useState(null);
-  const feld = useRef(null);
 
-  useEffect(() => {
-    if (!letzteSuche && feld.current) feld.current.focus();
-  }, []);
+  const ergebnis = text.trim().length >= MINDESTENS ? suche(text) : null;
+  const anzahl = ergebnis ? Object.values(ergebnis).reduce((summe, liste) => summe + liste.length, 0) : 0;
 
-  const aendere = (wert) => {
-    letzteSuche = wert;
-    setText(wert);
+  const oeffne = (route) => {
+    onVerlassen();
+    geheZu(route);
   };
 
-  const ergebnis = text.trim().length >= 2 ? suche(text) : null;
-  const anzahl = ergebnis ? ergebnis.aufgaben.length + ergebnis.termine.length + ergebnis.notizen.length + ergebnis.habits.length + ergebnis.ziele.length : 0;
+  const listeText = (p) => {
+    const offen = aufgaben.alleAufgaben().filter((a) => a.projektId === p.id && !a.erledigtAm).length;
+    return offen ? `${offen} offen` : 'Nichts offen';
+  };
 
   const aufgabeText = (a) => {
     const teile = [];
@@ -102,6 +107,8 @@ export function Suche() {
   };
 
   const gruppen = ergebnis ? [
+    { name: 'Listen', liste: ergebnis.listen.map((p) => html`
+      <${Treffer} key=${p.id} lang=${`projekt:${p.id}`} icon=${p.icon || 'list'} titel=${p.name} text=${listeText(p)} onClick=${() => oeffne(`liste/${p.id}`)} />`) },
     { name: 'Aufgaben', liste: ergebnis.aufgaben.map((a) => html`
       <${Treffer} key=${a.id} lang=${`aufgabe:${a.id}`} icon=${a.erledigtAm ? 'circle-check' : 'circle'} titel=${a.titel} text=${aufgabeText(a)} blass=${Boolean(a.erledigtAm)}
         onClick=${() => oeffneAufgabe({ id: a.id })} />`) },
@@ -109,37 +116,26 @@ export function Suche() {
       <${Treffer} key=${t.id} lang=${`termin:${t.id}:${t.datum}`} icon="calendar" titel=${t.titel} text=${terminText(t)} onClick=${() => setTermin({ id: t.id, start: t.datum })} />`) },
     { name: 'Notizen', liste: ergebnis.notizen.map((n) => html`
       <${Treffer} key=${n.id} lang=${`notiz:${n.id}`} icon=${notizen.istGesperrt(n) ? 'lock' : n.art === 'tracker' ? 'chart-line' : 'file-text'} titel=${n.titel} text=${notizText(n)}
-        onClick=${() => geheZu(`notiz/${n.id}`)} />`) },
+        onClick=${() => oeffne(`notiz/${n.id}`)} />`) },
     { name: 'Habits', liste: ergebnis.habits.map((h) => html`
-      <${Treffer} key=${h.id} lang=${`habit:${h.id}`} icon=${h.icon || 'flame'} titel=${h.name} text=${habits.frequenzText(h)} onClick=${() => geheZu(`habit/${h.id}`)} />`) },
+      <${Treffer} key=${h.id} lang=${`habit:${h.id}`} icon=${h.icon || 'flame'} titel=${h.name} text=${habits.frequenzText(h)} onClick=${() => oeffne(`habit/${h.id}`)} />`) },
     { name: 'Ziele', liste: ergebnis.ziele.map((z) => {
       const f = ziele.fortschritt(z);
       const text = [z.erreichtAm ? 'Erreicht' : null, f.gesamt ? `${f.erledigt} von ${f.gesamt} Aufgaben erledigt` : null, ziele.fristText(z) || null].filter(Boolean).join(', ');
-      return html`<${Treffer} key=${z.id} lang=${`ziel:${z.id}`} icon="target" titel=${z.titel} text=${text} blass=${Boolean(z.erreichtAm)} onClick=${() => geheZu(`ziel/${z.id}`)} />`;
+      return html`<${Treffer} key=${z.id} lang=${`ziel:${z.id}`} icon="target" titel=${z.titel} text=${text} blass=${Boolean(z.erreichtAm)} onClick=${() => oeffne(`ziel/${z.id}`)} />`;
     }) },
   ].filter((g) => g.liste.length) : [];
 
   return html`
-    <div class="seite">
-      <form class="such-feld" role="search" onSubmit=${(e) => { e.preventDefault(); if (feld.current) feld.current.blur(); }}>
-        <${Icon} name="search" groesse=${20} />
-        <input ref=${feld} class="feld" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off"
-          aria-label="Suchbegriff" placeholder="Aufgaben, Termine, Notizen, Habits, Ziele" value=${text}
-          onInput=${(e) => aendere(e.target.value)} />
-        ${text && html`
-          <button class="knopf-rund" type="button" aria-label="Suchbegriff löschen" onClick=${() => { aendere(''); if (feld.current) feld.current.focus(); }}>
-            <${Icon} name="x" groesse=${18} />
-          </button>
-        `}
-      </form>
-
+    <${Fragment}>
       ${!ergebnis && html`
-        <p class="text-leise such-hinweis">
+        <p class="text-leise seite-text">
           Gib mindestens zwei Zeichen ein. Durchsucht werden Titel und Inhalte. Von gesperrten Notizen nur der Titel.
         </p>
       `}
-      ${ergebnis && !anzahl && html`<p class="text-leise such-hinweis" role="status">Nichts gefunden für „${text.trim()}“.</p>`}
-      ${ergebnis && anzahl > 0 && html`<p class="text-leise such-hinweis" role="status">${anzahl} Treffer</p>`}
+      ${ergebnis && html`
+        <p class="text-leise seite-text" role="status">${anzahl ? `${anzahl} Treffer` : `Nichts gefunden für „${text.trim()}“.`}</p>
+      `}
 
       ${gruppen.map((g) => html`
         <section class="abschnitt" key=${g.name}>
@@ -149,6 +145,6 @@ export function Suche() {
       `)}
 
       ${termin && html`<${TerminBlatt} key=${termin.id} offen=${termin} onSchliessen=${() => setTermin(null)} />`}
-    </div>
+    <//>
   `;
 }

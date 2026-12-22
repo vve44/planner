@@ -133,7 +133,9 @@ export function Raster({ tage, modus = 'tag', eng = false, onTermin, onLeer, onT
   const blockStil = (e) => {
     const breite = 100 / e.spalten;
     const h = Math.max(minHoehe, ((e.bisMin - e.vonMin) / 60) * stunde - 2);
-    return `top:${lage(e.vonMin)}px;height:${h}px;left:calc(${e.spalte * breite}% + 1px);width:calc(${breite}% - ${kompakt ? 2 : 3}px);`;
+    // In der Woche bricht der Titel um. Er bekommt nur so viele Zeilen, wie ganz in den Block passen (Zeile 11,8 px).
+    const zeilen = kompakt ? `--zeilen:${Math.max(1, Math.floor((h - 4) / 11.8))};` : '';
+    return `top:${lage(e.vonMin)}px;height:${h}px;left:calc(${e.spalte * breite}% + 1px);width:calc(${breite}% - ${kompakt ? 2 : 3}px);${zeilen}`;
   };
   // Kurze Blöcke haben nur Platz für eine Zeile: Sie zeigen den Titel ohne Uhrzeit.
   const istKurz = (e) => ((e.bisMin - e.vonMin) / 60) * stunde - 2 < zweiZeilen;

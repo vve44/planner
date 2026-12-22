@@ -135,7 +135,7 @@ export function Kalender() {
             </button>
           `}
           eingabe=${html`
-            <form class="kal-schnell" onSubmit=${schnellAufgabe}>
+            <form class="eingabe-zeile" onSubmit=${schnellAufgabe}>
               <input type="text" maxlength="200" enterkeyhint="done" aria-label="Neue Aufgabe für diesen Tag"
                 placeholder="Aufgabe für diesen Tag" value=${entwurf} onInput=${(e) => setEntwurf(e.target.value)} />
               <button type="submit" aria-label="Aufgabe hinzufügen"><${Icon} name="plus" groesse=${19} /></button>

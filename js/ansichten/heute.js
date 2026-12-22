@@ -14,6 +14,7 @@ import { html, useState, useRef, useEffect } from '../../bibliothek/preact-htm.j
 import { Icon } from '../bausteine/icon.js';
 import { Blatt, melde, waehle, oeffneBlatt } from '../bausteine/fenster.js';
 import { AufgabenGruppe } from '../bausteine/aufgabe-zeile.js';
+import { Angaben } from '../bausteine/karten-teile.js';
 import { oeffneAufgabe } from '../bausteine/aufgabe-blatt.js';
 import { oeffneBackup } from '../bausteine/backup-dialoge.js';
 import { registriere } from '../bausteine/lang-druck.js';
@@ -208,7 +209,8 @@ export function Heute({ teil }) {
       <${AufgabenGruppe} titel="Überfällig" liste=${ueberfaellig} warnung=${true} zeigeDatum=${true} mitMorgen=${true} kopfLang=${lang('ueberfaellig')} />
     ` : null),
     aufgaben: () => html`
-      <${AufgabenGruppe} titel=${aufgabenTitel} liste=${[...offen, ...geschafft]} mitMorgen=${istHeute} leerText=${leerText} kopfLang=${lang('aufgaben')} />
+      <${AufgabenGruppe} titel=${aufgabenTitel} liste=${[...offen, ...geschafft]} mitMorgen=${istHeute} leerText=${leerText}
+        stand=${`${geschafft.length}/${offen.length + geschafft.length}`} kopfLang=${lang('aufgaben')} />
     `,
     vorschlaege: () => (istHeute ? html`<${Vorschlaege} tag=${tag} kopfLang=${lang('vorschlaege')} />` : null),
     zyklus: () => html`<${ZyklusHeute} tag=${tag} kopfLang=${lang('zyklus')} />`,
@@ -568,13 +570,11 @@ function Vorschlaege({ tag, kopfLang }) {
                   </button>
                   <div class="aufgabe-haupt">
                     <span class="aufgabe-titel">${e.titel}</span>
-                    <span class="aufgabe-meta">
-                      <span><${Icon} name=${pool.icon || 'repeat'} groesse=${14} /> ${pool.name}</span>
-                      <span class=${zuSpaet ? 'warnung' : ''}>
-                        <${Icon} name="calendar" groesse=${14} /> ${zuSpaet ? 'War dran:' : 'Dran:'} ${tagLesbar(e.naechsteFaelligkeit)}
-                      </span>
-                      ${e.dauerMin && html`<span><${Icon} name="timer" groesse=${14} /> ${dauerLesbar(e.dauerMin)}</span>`}
-                    </span>
+                    <${Angaben} teile=${[
+                      pool.name,
+                      html`<span class=${zuSpaet ? 'warnung' : ''}>${zuSpaet ? 'War dran:' : 'Dran:'} ${tagLesbar(e.naechsteFaelligkeit)}</span>`,
+                      e.dauerMin && dauerLesbar(e.dauerMin),
+                    ]} />
                   </div>
                   <button class="zeilen-knopf" type="button" aria-label=${`${e.titel} für heute einplanen`} onClick=${() => einplanen(e)}>
                     Einplanen

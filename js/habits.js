@@ -323,6 +323,27 @@ export function lageAm(habit, tag = heute()) {
   return 'offen';
 }
 
+// Was ein Tag in der Wochenansicht zeigt:
+//   'erledigt', 'teil' (Menge angefangen), 'ruhe' (ausgelassen, Pause, Urlaub),
+//   'offen' (heute dran), 'verpasst' (vergangen und nicht erledigt), 'kommt' (steht noch bevor),
+//   'nichts' (nicht dran, vor dem Beginn oder Wochenziel schon erreicht)
+export function zeichenAm(habit, tag, heuteTag = heute()) {
+  if (erfuelltAm(habit, tag)) return 'erledigt';
+  if (ruhetag(habit, tag)) return 'ruhe';
+  if (tag <= heuteTag && wertAm(habit, tag) > 0) return 'teil';
+  if (tag < ersterTag(habit)) return 'nichts';
+  const art = habit.frequenz.art;
+  const lage = lageAm(habit, tag);
+  if (tag > heuteTag) {
+    if (art === 'intervall') return tag === naechstesMal(habit, heuteTag) ? 'kommt' : 'nichts';
+    return lage === 'offen' ? 'kommt' : 'nichts';
+  }
+  if (lage !== 'offen') return 'nichts';
+  if (tag === heuteTag) return 'offen';
+  // Bei „x-mal pro Woche oder Monat“ ist kein einzelner Tag verpasst.
+  return art === 'proWoche' || art === 'proMonat' ? 'nichts' : 'verpasst';
+}
+
 // Wann ein Habit mit "alle n Tage" das nächste Mal dran ist (oder null).
 export function naechstesMal(habit, tag = heute()) {
   if (habit.frequenz.art !== 'intervall') return null;

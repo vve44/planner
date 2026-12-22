@@ -19,7 +19,6 @@ import { Routinen } from './ansichten/routinen.js';
 import { Pools, Pool } from './ansichten/pools.js';
 import { Habits, Habit } from './ansichten/habits.js';
 import { Notizen, Notiz } from './ansichten/notizen.js';
-import { Suche } from './ansichten/suche.js';
 import { Ziele, Ziel } from './ansichten/ziele.js';
 import { Zyklus } from './ansichten/zyklus.js';
 import { Garten } from './ansichten/garten.js';
@@ -52,7 +51,6 @@ const SEITEN = {
   habit: { titel: 'Habit', ansicht: Habit, tab: 'uebersicht', zurueck: 'habits' },
   notizen: { titel: 'Notizen', ansicht: Notizen, tab: 'uebersicht', zurueck: 'herkunft' },
   notiz: { titel: 'Notiz', ansicht: Notiz, tab: 'uebersicht', zurueck: 'notizen' },
-  suche: { titel: 'Suche', ansicht: Suche, tab: 'uebersicht', zurueck: 'herkunft' },
   ziele: { titel: 'Ziele', ansicht: Ziele, tab: 'uebersicht', zurueck: 'herkunft' },
   ziel: { titel: 'Ziel', ansicht: Ziel, tab: 'uebersicht', zurueck: 'ziele' },
   zyklus: { titel: 'Zyklus', ansicht: Zyklus, tab: 'uebersicht', zurueck: 'herkunft' },
@@ -99,7 +97,7 @@ function App() {
   }
 
   let titel = seite.titel;
-  if (route.name === 'liste' || route.name === 'pool' || route.name === 'habit') {
+  if (route.name === 'liste' || route.name === 'pool') {
     const eintrag = route.teil ? store.hole(route.teil) : null;
     if (eintrag && eintrag.name) titel = eintrag.name;
   }
@@ -115,18 +113,16 @@ function App() {
   }
   if (route.name === 'notiz') {
     const notiz = route.teil ? store.hole(route.teil) : null;
-    if (notiz && notiz.typ === 'notiz' && !notiz.geloeschtAm) {
-      titel = notiz.titel;
-      // Aus einer Unternotiz führt der Pfeil zurück zu ihrer Notiz.
-      const eltern = notizen.elternVon(notiz);
-      if (eltern) zurueck = `notiz/${eltern.id}`;
-    }
+    // Aus einer Unternotiz führt der Pfeil zurück zu ihrer Notiz.
+    const eltern = notiz && notiz.typ === 'notiz' && !notiz.geloeschtAm ? notizen.elternVon(notiz) : null;
+    if (eltern) zurueck = `notiz/${eltern.id}`;
   }
 
   // Der Tab „Heute“ hat seit 10.0.0 den Dashboard-Look: hellgrau mit weißen Karten.
   const dashboard = route.name === 'heute';
-  // „Heute“ und „Kalender“ haben keine Titelzeile: Dort steht der Titel (Begrüßung oder Zeitraum) in der Seite.
-  const ohneTitel = dashboard || route.name === 'kalender';
+  // Diese Seiten haben keine Titelzeile. Was dort stünde, steht in der Seite: Begrüßung, Zeitraum, Name der Liste, Suchfeld.
+  // Listen, Notizen und Habits bekommen dafür den Weg zurück mit (zurueck).
+  const ohneTitel = dashboard || ['kalender', 'aufgaben', 'liste', 'merkliste', 'uebersicht', 'notizen', 'notiz', 'habits', 'habit', 'ziele', 'ziel', 'zyklus'].includes(route.name);
 
   // Beim Seitenwechsel nach oben springen.
   useEffect(() => {
@@ -169,7 +165,7 @@ function App() {
           <button type="button" onClick=${uebernimmUpdate}>Jetzt aktualisieren</button>
         </div>
       `}
-      <${Ansicht} teil=${route.teil} />
+      <${Ansicht} teil=${route.teil} zurueck=${zurueck} />
     </main>
 
     <${AufgabenFenster} />

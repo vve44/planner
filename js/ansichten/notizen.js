@@ -1,20 +1,21 @@
-// Notizbereich: Notizen nach Kategorie, Unternotizen, Textnotizen mit Blöcken
-// (Text, Checkliste, Tabelle), Messwert-Tracker mit Verlaufskurve, Sperren mit PIN.
+// Notizbereich: alle Notizen als kleine Blätter, Textnotizen auf liniertem Papier mit Blöcken
+// (Text, Checkliste, Tabelle), Unternotizen, Messwert-Tracker mit Verlaufskurve, Sperren mit PIN.
 
 import { html, useState, useEffect, useLayoutEffect, useRef } from '../../bibliothek/preact-htm.js';
 import { Icon } from '../bausteine/icon.js';
-import { Blatt, melde, frage, waehle, oeffneBlatt } from '../bausteine/fenster.js';
+import { Blatt, melde, waehle, oeffneBlatt } from '../bausteine/fenster.js';
 import { loescheNotiz, loescheMesswert } from '../bausteine/loeschen.js';
 import { registriere } from '../bausteine/lang-druck.js';
 import { PunktListe } from '../bausteine/felder.js';
-import { TextAnsicht, formatiere, setzeListeFort } from '../bausteine/notiz-text.js';
+import { Angaben, KartenPlus, SeitenKopf, Tupfer } from '../bausteine/karten-teile.js';
+import { TextAnsicht, SchreibBild, ersteTextzeilen, formatiere, setzeListeFort } from '../bausteine/notiz-text.js';
 import { PinSperre, PinBlatt } from '../bausteine/pin-teile.js';
 import { useDaten, geheZu } from '../haken.js';
 import * as store from '../store.js';
 import * as notizen from '../notizen.js';
 import * as pin from '../pin.js';
 import { neuerPunkt } from '../aufgaben.js';
-import { heute, plusTage, datumAusText, datumKurz, datumMitZeit, tagLesbar, tageZwischen } from '../hilfen.js';
+import { heute, plusTage, datumAusText, datumLokal, datumKurz, datumMitZeit, tagLesbar, tagImSatz, tageZwischen } from '../hilfen.js';
 
 // Eine frisch angelegte Textnotiz öffnet sich gleich zum Schreiben.
 let frischAngelegt = null;
@@ -23,29 +24,27 @@ function kategorien() {
   return store.liste('kategorie').sort((a, b) => a.reihenfolge - b.reihenfolge);
 }
 
+// Was eine Notiz in einer Zeile zeigt. Von gesperrten Notizen erscheint nur der Titel.
 function unterzeile(notiz) {
-  const kinder = notizen.kinderVon(notiz).length;
-  const zusatz = kinder ? `${kinder} ${kinder === 1 ? 'Unternotiz' : 'Unternotizen'}` : '';
-  if (notizen.istGesperrt(notiz)) return ['Gesperrt', zusatz].filter(Boolean).join(', ');
+  if (notizen.istGesperrt(notiz)) return ['Gesperrt'];
   if (notiz.art === 'tracker') {
     const letzter = notizen.letzterWert(notiz);
-    const stand = letzter
-      ? `${notizen.zahlText(letzter.wert)}${notiz.einheit ? ` ${notiz.einheit}` : ''} (${tagLesbar(letzter.datum)})`
-      : 'Noch keine Werte';
-    return ['Messwerte', stand, zusatz].filter(Boolean).join(', ');
+    return letzter ? [mitEinheit(notiz, letzter.wert), tagImSatz(letzter.datum)] : ['Noch keine Werte'];
   }
-  return [notizen.auszug(notiz) || 'Leer', zusatz].filter(Boolean).join(', ');
+  return [notizen.auszug(notiz) || 'Leer'];
 }
+
+const mitEinheit = (notiz, wert) => `${notizen.zahlText(wert)}${notiz.einheit ? ` ${notiz.einheit}` : ''}`;
 
 function NotizZeile({ notiz }) {
   const gesperrt = notizen.istGesperrt(notiz);
   return html`
     <li class="zeile" data-lang=${`notiz:${notiz.id}`}>
       <button class="zeile-haupt" type="button" onClick=${() => geheZu(`notiz/${notiz.id}`)}>
-        <span class="listen-icon"><${Icon} name=${gesperrt ? 'lock' : notiz.art === 'tracker' ? 'chart-line' : 'file-text'} groesse=${20} /></span>
+        <span class="l-icon klein"><${Icon} name=${gesperrt ? 'lock' : notiz.art === 'tracker' ? 'chart-line' : 'file-text'} groesse=${18} /></span>
         <span class="zeile-text">
           <strong>${notiz.titel}</strong>
-          <span class="einzeilig">${unterzeile(notiz)}</span>
+          <span class="einzeilig">${unterzeile(notiz).join(' · ')}</span>
         </span>
         <${Icon} name="chevron-right" groesse=${18} klasse="zeile-pfeil" />
       </button>
@@ -55,15 +54,100 @@ function NotizZeile({ notiz }) {
 
 // ---------- Alle Notizen ----------
 
-export function Notizen() {
+// Der gewählte Filter bleibt gemerkt, solange die App offen ist: 'alle', 'ohne' oder die Kennung einer Kategorie.
+let gemerkterFilter = 'alle';
+
+const gruppeVon = (notiz) => { const k = notizen.kategorieVon(notiz); return k ? k.id : 'ohne'; };
+
+// "heute", "gestern", sonst kurz "18.12."
+function kurzerTag(zeitpunkt) {
+  const tag = datumLokal(new Date(zeitpunkt));
+  const lesbar = tagLesbar(tag);
+  return tageZwischen(heute(), tag) >= -1 ? lesbar.toLowerCase() : lesbar.replace(/^[^,]*, /, '');
+}
+
+const ZEILEN_JE_KACHEL = 5;
+
+// Die ersten Zeilen einer Textnotiz, so wie sie auf dem Blatt stehen.
+function ersteZeilen(notiz) {
+  const zeilen = [];
+  (notiz.bloecke || []).forEach((b) => {
+    if (b.art === 'checkliste') b.punkte.forEach((p) => zeilen.push(html`<i class=${p.erledigt ? 'an' : ''}></i>${p.text}`));
+    else if (b.art === 'tabelle') b.zeilen.forEach((z) => { const zellen = z.filter((t) => t.trim()); if (zellen.length) zeilen.push(zellen.join(' · ')); });
+    else zeilen.push(...ersteTextzeilen(b.text, ZEILEN_JE_KACHEL));
+  });
+  return zeilen.slice(0, ZEILEN_JE_KACHEL);
+}
+
+// Der Verlauf im Kleinen: die letzten Werte als Linie.
+function MiniKurve({ werte }) {
+  if (werte.length < 2) return null;
+  const zahlen = werte.map((m) => m.wert);
+  const min = Math.min(...zahlen);
+  const spanne = Math.max(...zahlen) - min || 1;
+  const punkte = zahlen.map((z, i) => [3 + (i / (zahlen.length - 1)) * 140, 44 - ((z - min) / spanne) * 38]);
+  const letzter = punkte[punkte.length - 1];
+  return html`
+    <svg class="n-mini" viewBox="0 0 147 48" aria-hidden="true">
+      <polyline points=${punkte.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ')} />
+      <circle cx=${letzter[0]} cy=${letzter[1]} r="3.6" />
+    </svg>
+  `;
+}
+
+// Eine Notiz als kleines Blatt: Titel, erste Zeilen, unten Kategorie und letzte Änderung.
+function NotizKachel({ notiz }) {
+  const gesperrt = notizen.istGesperrt(notiz);
+  const kategorie = notizen.kategorieVon(notiz);
+  const kinder = notizen.kinderVon(notiz).length;
+  const werte = notiz.art === 'tracker' && !gesperrt ? notizen.messwerte(notiz) : [];
+  const zeilen = notiz.art === 'text' && !gesperrt ? ersteZeilen(notiz) : [];
+
+  const inhalt = () => {
+    if (gesperrt) return html`<span class="n-schloss"><${Icon} name="lock" groesse=${20} /><span class="versteckt">Gesperrt</span></span>`;
+    if (notiz.art === 'tracker') {
+      if (!werte.length) return html`<span class="n-leer">Noch keine Werte</span>`;
+      return html`
+        <span class="n-wert"><b>${notizen.zahlText(werte[werte.length - 1].wert)}</b> ${notiz.einheit}</span>
+        <${MiniKurve} werte=${werte.slice(-14)} />
+      `;
+    }
+    if (!zeilen.length) return html`<span class="n-leer">Noch leer</span>`;
+    return html`<span class="n-zeilen">${zeilen.map((z) => html`<span>${z}</span>`)}</span>`;
+  };
+
+  return html`
+    <li data-lang=${`notiz:${notiz.id}`}>
+      <button class="n-kachel" type="button" onClick=${() => geheZu(`notiz/${notiz.id}`)}>
+        <strong>${notiz.titel}</strong>
+        ${inhalt()}
+        <span class="n-fuss">
+          <span class="n-kategorie">${kategorie && html`<${Tupfer} kategorie=${kategorie} />${kategorie.name}`}</span>
+          ${kinder > 0 && html`<span class="n-kinder" aria-label=${kinder === 1 ? '1 Unternotiz' : `${kinder} Unternotizen`}><${Icon} name="files" groesse=${13} />${kinder}</span>`}
+          <span>${kurzerTag(notizen.letzteAenderung(notiz))}</span>
+        </span>
+      </button>
+    </li>
+  `;
+}
+
+export function Notizen({ zurueck }) {
   useDaten();
   const [neu, setNeu] = useState(null); // null | { art }
+  const [filter, setFilter] = useState(gemerkterFilter);
   const liste = notizen.oberste();
-  const alleKategorien = kategorien();
   const gruppen = [
-    ...alleKategorien.map((k) => ({ kategorie: k, liste: liste.filter((n) => n.kategorieId === k.id) })),
-    { kategorie: null, liste: liste.filter((n) => !alleKategorien.some((k) => k.id === n.kategorieId)) },
-  ].filter((g) => g.liste.length);
+    ...kategorien().map((k) => ({ wert: k.id, name: k.name, kategorie: k })),
+    { wert: 'ohne', name: 'Ohne', kategorie: null },
+  ].filter((g) => liste.some((n) => gruppeVon(n) === g.wert));
+  // Gibt es in der gewählten Kategorie keine Notiz mehr, erscheinen wieder alle.
+  const aktiv = gruppen.length > 1 && gruppen.some((g) => g.wert === filter) ? filter : 'alle';
+  const gezeigt = aktiv === 'alle' ? liste : liste.filter((n) => gruppeVon(n) === aktiv);
+
+  const setze = (wert) => {
+    gemerkterFilter = wert;
+    setFilter(wert);
+  };
 
   const waehleArt = async () => {
     const art = await waehle({
@@ -77,7 +161,9 @@ export function Notizen() {
   };
 
   return html`
-    <div class="seite">
+    <div class="seite karten">
+      <${SeitenKopf} titel="Notizen" zurueck=${zurueck} />
+
       ${!liste.length && html`
         <section class="leer">
           <span class="leer-icon"><${Icon} name="notebook-pen" groesse=${28} strich=${1.4} /></span>
@@ -93,27 +179,26 @@ export function Notizen() {
         </section>
       `}
 
-      ${gruppen.map((g) => html`
-        <section class="abschnitt" key=${g.kategorie ? g.kategorie.id : 'ohne'}>
-          <div class="abschnitt-kopf">
-            <h2>
-              ${g.kategorie && html`<i class="farb-tupfer" style=${`display:inline-block;margin-right:8px;background:${g.kategorie.farbe}`}></i>`}
-              ${g.kategorie ? g.kategorie.name : 'Ohne Kategorie'}
-            </h2>
-            <span>${g.liste.length}</span>
-          </div>
-          <ul class="gruppe">
-            ${g.liste.map((n) => html`<${NotizZeile} key=${n.id} notiz=${n} />`)}
-          </ul>
-        </section>
-      `)}
+      ${gruppen.length > 1 && html`
+        <div class="chips n-filter" role="group" aria-label="Kategorie">
+          <button class=${`chip ${aktiv === 'alle' ? 'aktiv' : ''}`} type="button" aria-pressed=${aktiv === 'alle'} onClick=${() => setze('alle')}>Alle</button>
+          ${gruppen.map((g) => html`
+            <button key=${g.wert} class=${`chip ${aktiv === g.wert ? 'aktiv' : ''}`} type="button" aria-pressed=${aktiv === g.wert} onClick=${() => setze(g.wert)}>
+              ${g.kategorie && html`<${Tupfer} kategorie=${g.kategorie} />`}${g.name}
+            </button>
+          `)}
+        </div>
+      `}
 
-      ${liste.length > 0 && html`
+      ${gezeigt.length > 0 && html`
+        <ul class="n-kacheln">
+          ${gezeigt.map((n) => html`<${NotizKachel} key=${n.id} notiz=${n} />`)}
+        </ul>
         <button class="knopf-plus" type="button" aria-label="Notiz oder Tracker anlegen" onClick=${waehleArt}>
           <${Icon} name="plus" groesse=${26} />
         </button>
       `}
-      ${neu && html`<${NotizNeuBlatt} art=${neu.art} onSchliessen=${() => setNeu(null)} />`}
+      ${neu && html`<${NotizNeuBlatt} art=${neu.art} kategorie=${aktiv === 'alle' || aktiv === 'ohne' ? null : aktiv} onSchliessen=${() => setNeu(null)} />`}
     </div>
   `;
 }
@@ -125,9 +210,10 @@ registriere('messwert', {
   bearbeiten: (m) => oeffneBlatt((zu) => html`<${MesswertBlatt} notiz=${store.hole(m.notizId)} messwert=${m} onSchliessen=${zu} />`),
 });
 
-function NotizNeuBlatt({ art, eltern = null, vorhanden = null, onSchliessen }) {
+// kategorie: Vorschlag für eine neue Notiz (die gerade gefilterte Kategorie).
+function NotizNeuBlatt({ art, eltern = null, vorhanden = null, kategorie = null, onSchliessen }) {
   const [titel, setTitel] = useState(vorhanden ? vorhanden.titel : '');
-  const [kategorieId, setKategorieId] = useState(vorhanden ? vorhanden.kategorieId : null);
+  const [kategorieId, setKategorieId] = useState(vorhanden ? vorhanden.kategorieId : kategorie);
   const [einheit, setEinheit] = useState(vorhanden ? vorhanden.einheit : '');
   const [fehler, setFehler] = useState('');
   const feld = useRef(null);
@@ -196,12 +282,12 @@ function NotizNeuBlatt({ art, eltern = null, vorhanden = null, onSchliessen }) {
 
 // ---------- Eine Notiz ----------
 
-export function Notiz({ teil }) {
+export function Notiz({ teil, zurueck }) {
   useDaten();
   const notiz = teil ? store.hole(teil) : null;
   if (!notiz || notiz.geloeschtAm || notiz.typ !== 'notiz') {
     return html`
-      <div class="seite">
+      <div class="seite karten">
         <section class="leer">
           <h2>Diese Notiz gibt es nicht mehr</h2>
           <button class="knopf" type="button" onClick=${() => geheZu('notizen')}>Zu den Notizen</button>
@@ -209,34 +295,35 @@ export function Notiz({ teil }) {
       </div>
     `;
   }
-  if (notizen.istGesperrt(notiz) && !pin.istEntsperrt()) return html`<${PinSperre} key=${notiz.id} />`;
-  if (notiz.art === 'tracker') return html`<${Tracker} key=${notiz.id} notiz=${notiz} />`;
-  return html`<${TextNotiz} key=${notiz.id} notiz=${notiz} />`;
+  if (notizen.istGesperrt(notiz) && !pin.istEntsperrt()) {
+    return html`<${PinSperre} key=${notiz.id} kopf=${html`<${NotizKopf} notiz=${notiz} zurueck=${zurueck} titel=${notiz.titel} />`} />`;
+  }
+  if (notiz.art === 'tracker') return html`<${Tracker} key=${notiz.id} notiz=${notiz} zurueck=${zurueck} />`;
+  return html`<${TextNotiz} key=${notiz.id} notiz=${notiz} zurueck=${zurueck} />`;
 }
 
-function Angaben({ notiz, zusatz }) {
+// Kopf einer Notiz: Zurück, Kategorie (oder die Notiz, zu der sie gehört) und rechts die Knöpfe.
+//   titel  – nur, wo der Titel nicht auf dem Blatt steht (Tracker, gesperrte Notiz)
+//   zusatz – weitere Angabe, zum Beispiel „in km“
+function NotizKopf({ notiz, zurueck, titel, zusatz, children }) {
   const kategorie = notizen.kategorieVon(notiz);
   const eltern = notizen.elternVon(notiz);
-  const teile = [];
-  if (eltern) teile.push(`In „${eltern.titel}“`);
-  else if (kategorie) teile.push(kategorie.name);
-  if (zusatz) teile.push(zusatz);
-  return html`
-    <p class="text-leise">
-      ${kategorie && html`<i class="farb-tupfer" style=${`display:inline-block;margin-right:8px;background:${kategorie.farbe}`}></i>`}
-      ${teile.join(', ')}
-    </p>
-  `;
+  const angaben = [
+    eltern ? `In „${eltern.titel}“` : kategorie && html`<${Tupfer} kategorie=${kategorie} />${kategorie.name}`,
+    zusatz,
+    notizen.istGesperrt(notiz) && html`<${Icon} name="lock" groesse=${13} /> PIN`,
+  ];
+  return html`<${SeitenKopf} titel=${titel} angaben=${angaben} zurueck=${zurueck}>${children}<//>`;
 }
 
-function TextNotiz({ notiz }) {
+function TextNotiz({ notiz, zurueck }) {
   const [bearbeiten, setBearbeiten] = useState(() => {
     const neu = frischAngelegt === notiz.id;
     if (neu) frischAngelegt = null;
     return neu;
   });
 
-  if (bearbeiten) return html`<${Editor} notiz=${notiz} onFertig=${() => setBearbeiten(false)} />`;
+  if (bearbeiten) return html`<${Editor} notiz=${notiz} zurueck=${zurueck} onFertig=${() => setBearbeiten(false)} />`;
 
   const schaltePunkt = (blockId, punktId) => {
     store.aendern(notiz.id, {
@@ -246,43 +333,42 @@ function TextNotiz({ notiz }) {
   };
 
   return html`
-    <div class="seite">
-      <div class="leiste">
-        <${Angaben} notiz=${notiz} zusatz=${`geändert ${datumMitZeit(notiz.geaendertAm)}`} />
-        <button class="knopf-text" type="button" onClick=${() => setBearbeiten(true)}>Bearbeiten</button>
-      </div>
+    <div class="seite karten">
+      <${NotizKopf} notiz=${notiz} zurueck=${zurueck}>
+        <${MehrKnopf} notiz=${notiz} />
+        <button class="pille-weiss" type="button" onClick=${() => setBearbeiten(true)}>Bearbeiten</button>
+      <//>
 
-      ${notizen.istLeer(notiz) ? html`
-        <div class="gruppe"><p class="leer-zeile">Diese Notiz ist noch leer. Tippe auf „Bearbeiten“, um zu schreiben.</p></div>
-      ` : html`
-        <article class="karte notiz-inhalt">
-          ${notiz.bloecke.map((b) => {
-            if (b.art === 'checkliste') {
-              if (!b.punkte.length) return null;
-              return html`
-                <ul class="notiz-haken" key=${b.id}>
-                  ${b.punkte.map((p) => html`
-                    <li class=${p.erledigt ? 'erledigt' : ''} key=${p.id}>
-                      <button class="haken klein" type="button" aria-pressed=${p.erledigt}
-                        aria-label=${p.erledigt ? `${p.text} wieder öffnen` : `${p.text} abhaken`}
-                        onClick=${() => schaltePunkt(b.id, p.id)}>
-                        <span class="haken-kreis">${p.erledigt && html`<${Icon} name="check" groesse=${13} strich=${2.6} />`}</span>
-                      </button>
-                      <span>${p.text}</span>
-                    </li>
-                  `)}
-                </ul>
-              `;
-            }
-            if (b.art === 'tabelle') return html`<${TabelleAnsicht} key=${b.id} block=${b} />`;
-            if (!b.text.trim()) return null;
-            return html`<${TextAnsicht} key=${b.id} text=${b.text} />`;
-          })}
-        </article>
-      `}
+      <article class="papier">
+        <h1>${notiz.titel}</h1>
+        <p class="papier-stand">Geändert ${datumMitZeit(notiz.geaendertAm)}</p>
+        ${notizen.istLeer(notiz) && html`<p class="papier-leer">Diese Notiz ist noch leer. Tippe auf „Bearbeiten“, um zu schreiben.</p>`}
+        ${notiz.bloecke.map((b) => {
+          if (b.art === 'checkliste') {
+            if (!b.punkte.length) return null;
+            return html`
+              <ul class="notiz-haken" key=${b.id}>
+                ${b.punkte.map((p) => html`
+                  <li class=${p.erledigt ? 'erledigt' : ''} key=${p.id}>
+                    <button class="haken klein" type="button" aria-pressed=${p.erledigt}
+                      aria-label=${p.erledigt ? `${p.text} wieder öffnen` : `${p.text} abhaken`}
+                      onClick=${() => schaltePunkt(b.id, p.id)}>
+                      <span class="haken-kreis">${p.erledigt && html`<${Icon} name="check" groesse=${13} strich=${2.6} />`}</span>
+                    </button>
+                    <span>${p.text}</span>
+                  </li>
+                `)}
+              </ul>
+            `;
+          }
+          if (b.art === 'tabelle') return html`<${TabelleAnsicht} key=${b.id} block=${b} />`;
+          if (!b.text.trim()) return null;
+          return html`<${TextAnsicht} key=${b.id} text=${b.text} />`;
+        })}
+        <div class="papier-rest" aria-hidden="true"></div>
+      </article>
 
       <${Unternotizen} notiz=${notiz} />
-      <${Aktionen} notiz=${notiz} />
     </div>
   `;
 }
@@ -322,26 +408,28 @@ function Unternotizen({ notiz }) {
 
   return html`
     <section class="abschnitt">
-      <div class="abschnitt-kopf"><h2>Unternotizen</h2>${kinder.length > 0 && html`<span>${kinder.length}</span>`}</div>
+      <div class="abschnitt-kopf">
+        <h2>Unternotizen</h2>
+        <span class="kopf-rechts">
+          ${kinder.length > 0 && html`<span>${kinder.length}</span>`}
+          <${KartenPlus} name="Unternotiz hinzufügen" onKlick=${waehleArt} />
+        </span>
+      </div>
       ${kinder.length > 0 && html`
         <ul class="gruppe">
           ${kinder.map((k) => html`<${NotizZeile} key=${k.id} notiz=${k} />`)}
         </ul>
       `}
-      <button class="knopf leise breit" type="button" onClick=${waehleArt}>
-        <${Icon} name="plus" groesse=${20} /> Unternotiz hinzufügen
-      </button>
       ${neu && html`<${NotizNeuBlatt} art=${neu.art} eltern=${notiz} onSchliessen=${() => setNeu(null)} />`}
     </section>
   `;
 }
 
-// Sperren mit PIN und Löschen.
-function Aktionen({ notiz }) {
+// „…“ im Kopf: sperren, Sperre aufheben, löschen. Beim Tracker auch Name, Einheit und Kategorie (onAngaben).
+function MehrKnopf({ notiz, onAngaben }) {
   const [pinFenster, setPinFenster] = useState(false);
   const eltern = notizen.elternVon(notiz);
   const ueberEltern = Boolean(eltern && eltern.gesperrt);
-  const kinder = notizen.kinderVon(notiz).length;
 
   const sperren = () => {
     if (!pin.istGesetzt()) {
@@ -352,35 +440,34 @@ function Aktionen({ notiz }) {
     melde('Gesperrt. Beim nächsten Öffnen der App fragt die Notiz nach der PIN.');
   };
 
-  const loeschen = async () => {
-    if (await loescheNotiz(notiz)) geheZu(eltern ? `notiz/${eltern.id}` : 'notizen');
+  const oeffne = async () => {
+    const wahl = await waehle({
+      titel: notiz.titel,
+      text: ueberEltern ? `Gesperrt über die Notiz „${eltern.titel}“.` : null,
+      optionen: [
+        onAngaben && { wert: 'angaben', name: 'Name, Einheit und Kategorie', art: 'leise' },
+        !ueberEltern && !notiz.gesperrt && { wert: 'sperren', name: 'Mit PIN sperren', art: 'leise' },
+        !ueberEltern && notiz.gesperrt && { wert: 'wieder', name: 'Jetzt wieder sperren', art: 'leise' },
+        !ueberEltern && notiz.gesperrt && { wert: 'aufheben', name: 'Sperre aufheben', art: 'leise' },
+        { wert: 'loeschen', name: notiz.art === 'tracker' ? 'Tracker löschen' : 'Notiz löschen', art: 'leise gefahr-text' },
+      ].filter(Boolean),
+    });
+    if (wahl === 'angaben') onAngaben();
+    if (wahl === 'sperren') sperren();
+    if (wahl === 'wieder') pin.sperre();
+    if (wahl === 'aufheben') {
+      store.aendern(notiz.id, { gesperrt: false });
+      melde('Die Sperre ist aufgehoben.');
+    }
+    if (wahl === 'loeschen' && await loescheNotiz(notiz)) geheZu(eltern ? `notiz/${eltern.id}` : 'notizen');
   };
 
   return html`
-    <div class="knopf-stapel">
-      ${ueberEltern ? html`
-        <p class="feld-hinweis"><${Icon} name="lock" groesse=${14} /> Gesperrt über die Notiz „${eltern.titel}“.</p>
-      ` : notiz.gesperrt ? html`
-        <button class="knopf breit leise" type="button" onClick=${() => pin.sperre()}>
-          <${Icon} name="lock" groesse=${20} /> Jetzt wieder sperren
-        </button>
-        <button class="knopf breit leise" type="button"
-          onClick=${() => { store.aendern(notiz.id, { gesperrt: false }); melde('Die Sperre ist aufgehoben.'); }}>
-          <${Icon} name="lock-open" groesse=${20} /> Sperre aufheben
-        </button>
-      ` : html`
-        <button class="knopf breit leise" type="button" onClick=${sperren}>
-          <${Icon} name="lock" groesse=${20} /> Mit PIN sperren
-        </button>
-      `}
-      <button class="knopf breit leise gefahr-text" type="button" onClick=${loeschen}>
-        <${Icon} name="trash-2" groesse=${20} /> ${notiz.art === 'tracker' ? 'Tracker löschen' : 'Notiz löschen'}
-      </button>
-      ${pinFenster && html`
-        <${PinBlatt} modus="einrichten" onSchliessen=${() => setPinFenster(false)}
-          onFertig=${() => { store.aendern(notiz.id, { gesperrt: true }); melde('PIN festgelegt, die Notiz ist gesperrt.'); }} />
-      `}
-    </div>
+    <button class="kopf-zurueck" type="button" aria-label="Mehr: sperren oder löschen" onClick=${oeffne}><${Icon} name="ellipsis" groesse=${20} /></button>
+    ${pinFenster && html`
+      <${PinBlatt} modus="einrichten" onSchliessen=${() => setPinFenster(false)}
+        onFertig=${() => { store.aendern(notiz.id, { gesperrt: true }); melde('PIN festgelegt, die Notiz ist gesperrt.'); }} />
+    `}
   `;
 }
 
@@ -389,14 +476,29 @@ function Aktionen({ notiz }) {
 
 const BLOCK_NAMEN = { text: 'Text', checkliste: 'Checkliste', tabelle: 'Tabelle' };
 
-function Editor({ notiz, onFertig }) {
+const FORMATE = [
+  { art: 'ueberschrift', icon: 'heading', name: 'Überschrift' },
+  { art: 'fett', icon: 'bold', name: 'Fett' },
+  { art: 'kursiv', icon: 'italic', name: 'Kursiv' },
+  { art: 'unterstrichen', icon: 'underline', name: 'Unterstrichen' },
+  { art: 'durchgestrichen', icon: 'strikethrough', name: 'Durchgestrichen' },
+  { art: 'marker', icon: 'highlighter', name: 'Marker' },
+  { art: 'liste', icon: 'list', name: 'Liste' },
+  { art: 'nummern', icon: 'list-ordered', name: 'Nummerierte Liste' },
+];
+
+function Editor({ notiz, zurueck, onFertig }) {
   const [titel, setTitel] = useState(notiz.titel);
   const [kategorieId, setKategorieId] = useState(notiz.kategorieId);
   const [bloecke, setBloecke] = useState(notiz.bloecke && notiz.bloecke.length ? notiz.bloecke : [notizen.neuerBlock('text')]);
   const [entwuerfe, setEntwuerfe] = useState({}); // angefangene, noch nicht hinzugefügte Checklistenpunkte
+  const [schreibt, setSchreibt] = useState(null); // Kennung des Textblocks, in dem die Schreibmarke steht (sonst null)
+  const felder = useRef({}); // Kennung eines Textblocks -> Funktion, die dort formatiert
+  const leiste = useRef(null);
   const stand = useRef(null);
   const gespeichert = useRef(JSON.stringify({ titel: notiz.titel, kategorieId: notiz.kategorieId, bloecke: notiz.bloecke }));
-  const mitKategorie = !notizen.elternVon(notiz);
+  const eltern = notizen.elternVon(notiz);
+  const kategorie = kategorien().find((k) => k.id === kategorieId) || null;
   stand.current = { titel, kategorieId, bloecke, entwuerfe };
 
   const speichere = (mitEntwuerfen) => {
@@ -405,11 +507,11 @@ function Editor({ notiz, onFertig }) {
       const offen = mitEntwuerfen && b.art === 'checkliste' ? (s.entwuerfe[b.id] || '').trim() : '';
       return offen ? { ...b, punkte: [...b.punkte, neuerPunkt(offen)] } : b;
     });
-    const felder = { titel: s.titel.trim() || 'Ohne Titel', kategorieId: s.kategorieId, bloecke: fertig };
-    const text = JSON.stringify(felder);
+    const angaben = { titel: s.titel.trim() || 'Ohne Titel', kategorieId: s.kategorieId, bloecke: fertig };
+    const text = JSON.stringify(angaben);
     if (text === gespeichert.current) return;
     gespeichert.current = text;
-    store.aendern(notiz.id, felder);
+    store.aendern(notiz.id, angaben);
   };
 
   useEffect(() => {
@@ -417,8 +519,9 @@ function Editor({ notiz, onFertig }) {
     return () => clearTimeout(uhr);
   }, [titel, kategorieId, bloecke]);
   useEffect(() => () => speichere(true), []);
+  useEffect(() => haltSichtbar(leiste.current), []);
 
-  const aendereBlock = (id, felder) => setBloecke((alt) => alt.map((b) => (b.id === id ? { ...b, ...felder } : b)));
+  const aendereBlock = (id, angaben) => setBloecke((alt) => alt.map((b) => (b.id === id ? { ...b, ...angaben } : b)));
   const verschiebe = (index, um) => setBloecke((alt) => {
     const neu = [...alt];
     const [block] = neu.splice(index, 1);
@@ -430,76 +533,168 @@ function Editor({ notiz, onFertig }) {
     setBloecke(bloecke.filter((b) => b.id !== block.id));
     melde(`${BLOCK_NAMEN[block.art]} entfernt`, { aktion: 'Rückgängig', beiAktion: () => setBloecke(vorher) });
   };
+  const inText = bloecke.some((b) => b.id === schreibt);
 
   return html`
-    <div class="seite schreiben">
-      <div class="leiste">
-        <p class="text-leise">Wird laufend gespeichert</p>
-        <button class="knopf-text" type="button" onClick=${onFertig}>Fertig</button>
-      </div>
-
-      <input class="feld gross" type="text" maxlength="100" aria-label="Titel der Notiz" placeholder="Titel"
-        value=${titel} onInput=${(e) => setTitel(e.target.value)} />
-
-      ${mitKategorie && html`
-        <label class="feld-gruppe">
-          <span>Kategorie</span>
-          <select class="feld" value=${kategorieId || ''} onChange=${(e) => setKategorieId(e.target.value || null)}>
-            <option value="">Keine Kategorie</option>
-            ${kategorien().map((k) => html`<option value=${k.id}>${k.name}</option>`)}
-          </select>
-        </label>
-      `}
-
-      ${bloecke.map((b, i) => html`
-        <section class="schreib-block" key=${b.id}>
-          <div class="schreib-kopf">
-            <span>${BLOCK_NAMEN[b.art]}</span>
-            ${bloecke.length > 1 && html`
-              <span class="schreib-knoepfe">
-                <button class="knopf-rund" type="button" aria-label=${`${BLOCK_NAMEN[b.art]} nach oben`} disabled=${i === 0} onClick=${() => verschiebe(i, -1)}>
-                  <${Icon} name="arrow-up" groesse=${18} />
-                </button>
-                <button class="knopf-rund" type="button" aria-label=${`${BLOCK_NAMEN[b.art]} nach unten`} disabled=${i === bloecke.length - 1} onClick=${() => verschiebe(i, 1)}>
-                  <${Icon} name="arrow-down" groesse=${18} />
-                </button>
-                <button class="knopf-rund" type="button" aria-label=${`${BLOCK_NAMEN[b.art]} entfernen`} onClick=${() => entferne(b)}>
-                  <${Icon} name="trash-2" groesse=${18} />
-                </button>
-              </span>
-            `}
-          </div>
-          ${b.art === 'text' && html`<${TextBlock} text=${b.text} onAendern=${(text) => aendereBlock(b.id, { text })} />`}
-          ${b.art === 'checkliste' && html`
-            <${PunktListe} punkte=${b.punkte} onAendern=${(punkte) => aendereBlock(b.id, { punkte })}
-              entwurf=${entwuerfe[b.id] || ''} onEntwurf=${(text) => setEntwuerfe({ ...entwuerfe, [b.id]: text })}
-              platzhalter="Punkt hinzufügen" />
+    <div class="seite karten">
+      <h1 class="versteckt">Notiz bearbeiten</h1>
+      <header class="l-kopf">
+        <button class="kopf-zurueck" type="button" aria-label="Zurück" onClick=${() => geheZu(zurueck)}>
+          <${Icon} name="chevron-left" groesse=${21} />
+        </button>
+        <div class="l-kopf-text">
+          ${eltern ? html`<${Angaben} teile=${[`In „${eltern.titel}“`]} />` : html`
+            <label class="pille-weiss n-wahl">
+              ${kategorie && html`<${Tupfer} kategorie=${kategorie} />`}
+              <span>${kategorie ? kategorie.name : 'Kategorie'}</span>
+              <${Icon} name="chevron-down" groesse=${16} />
+              <select aria-label="Kategorie" value=${kategorieId || ''} onChange=${(e) => setKategorieId(e.target.value || null)}>
+                <option value="">Keine Kategorie</option>
+                ${kategorien().map((k) => html`<option value=${k.id}>${k.name}</option>`)}
+              </select>
+            </label>
           `}
-          ${b.art === 'tabelle' && html`<${TabelleBlock} block=${b} onAendern=${(felder) => aendereBlock(b.id, felder)} />`}
-        </section>
-      `)}
+        </div>
+        <button class="pille-weiss schwarz" type="button" onClick=${onFertig}>Fertig</button>
+      </header>
 
-      <div class="schreib-neu" role="group" aria-label="Block hinzufügen">
-        <button class="chip" type="button" onClick=${() => setBloecke([...bloecke, notizen.neuerBlock('text')])}><${Icon} name="plus" groesse=${16} /> Text</button>
-        <button class="chip" type="button" onClick=${() => setBloecke([...bloecke, notizen.neuerBlock('checkliste')])}><${Icon} name="plus" groesse=${16} /> Checkliste</button>
-        <button class="chip" type="button" onClick=${() => setBloecke([...bloecke, notizen.neuerBlock('tabelle')])}><${Icon} name="plus" groesse=${16} /> Tabelle</button>
+      <div class="n-leiste" ref=${leiste}>
+        <div role="toolbar" aria-label="Formatierung">
+          ${FORMATE.map((f) => html`
+            <button type="button" aria-label=${f.name} title=${f.name} disabled=${!inText}
+              onMouseDown=${(e) => e.preventDefault()} onClick=${() => felder.current[schreibt](f.art)}>
+              <${Icon} name=${f.icon} groesse=${19} />
+            </button>
+          `)}
+        </div>
       </div>
+
+      <article class="papier" onFocusCapture=${(e) => setSchreibt(e.target.dataset.block || null)}>
+        <${WachsFeld} klasse="papier-titel" text=${titel} name="Titel der Notiz" platzhalter="Titel" laenge=${100} einzeilig=${true}
+          onAendern=${setTitel} />
+
+        ${bloecke.map((b, i) => html`
+          <section class="n-block" key=${b.id}>
+            ${bloecke.length > 1 && html`
+              <div class="n-block-kopf">
+                <span>${BLOCK_NAMEN[b.art]}</span>
+                <button type="button" aria-label=${`${BLOCK_NAMEN[b.art]} nach oben`} disabled=${i === 0} onClick=${() => verschiebe(i, -1)}>
+                  <${Icon} name="arrow-up" groesse=${17} />
+                </button>
+                <button type="button" aria-label=${`${BLOCK_NAMEN[b.art]} nach unten`} disabled=${i === bloecke.length - 1} onClick=${() => verschiebe(i, 1)}>
+                  <${Icon} name="arrow-down" groesse=${17} />
+                </button>
+                <button type="button" aria-label=${`${BLOCK_NAMEN[b.art]} entfernen`} onClick=${() => entferne(b)}>
+                  <${Icon} name="trash-2" groesse=${17} />
+                </button>
+              </div>
+            `}
+            ${b.art === 'text' && html`
+              <${TextBlock} text=${b.text} kennung=${b.id} onAendern=${(text) => aendereBlock(b.id, { text })}
+                anmelden=${(formatieren) => { felder.current[b.id] = formatieren; }} />
+            `}
+            ${b.art === 'checkliste' && html`
+              <${PunktListe} punkte=${b.punkte} onAendern=${(punkte) => aendereBlock(b.id, { punkte })}
+                entwurf=${entwuerfe[b.id] || ''} onEntwurf=${(text) => setEntwuerfe({ ...entwuerfe, [b.id]: text })}
+                platzhalter="Punkt hinzufügen" />
+            `}
+            ${b.art === 'tabelle' && html`<${TabelleBlock} block=${b} onAendern=${(angaben) => aendereBlock(b.id, angaben)} />`}
+          </section>
+        `)}
+
+        <div class="n-neu" role="group" aria-label="Block hinzufügen">
+          ${Object.keys(BLOCK_NAMEN).map((art) => html`
+            <button class="gestrichelt" type="button" onClick=${() => setBloecke([...bloecke, notizen.neuerBlock(art)])}>
+              <${Icon} name="plus" groesse=${15} /> ${BLOCK_NAMEN[art]}
+            </button>
+          `)}
+        </div>
+      </article>
 
       <button class="knopf breit" type="button" onClick=${onFertig}>Fertig</button>
     </div>
   `;
 }
 
-const FORMATE = [
-  { art: 'fett', icon: 'bold', name: 'Fett' },
-  { art: 'kursiv', icon: 'italic', name: 'Kursiv' },
-  { art: 'ueberschrift', icon: 'heading', name: 'Überschrift' },
-  { art: 'liste', icon: 'list', name: 'Liste' },
-  { art: 'nummern', icon: 'list-ordered', name: 'Nummerierte Liste' },
-];
+// Hält die Leiste mit den Formaten im Bild. Öffnet sich die Tastatur, schiebt das iPhone die ganze App nach
+// oben und damit den Rand, an dem die Leiste klebt, aus dem Bild. Sie rückt dann um dieses Stück nach.
+function haltSichtbar(leiste) {
+  const sicht = window.visualViewport;
+  if (!sicht || !leiste) return undefined;
+  const bereich = leiste.closest('.inhalt');
+  const miss = () => {
+    const tippt = document.activeElement && document.activeElement.matches('textarea, input');
+    const verdeckt = tippt ? Math.max(0, Math.round(sicht.offsetTop - bereich.getBoundingClientRect().top)) : 0;
+    leiste.style.top = `${verdeckt}px`;
+  };
+  const anlaesse = [[sicht, 'resize'], [sicht, 'scroll'], [document, 'focusin'], [document, 'focusout']];
+  anlaesse.forEach(([ziel, name]) => ziel.addEventListener(name, miss));
+  return () => anlaesse.forEach(([ziel, name]) => ziel.removeEventListener(name, miss));
+}
 
-// Textfeld mit Formatierungsknöpfen. Das Feld wächst mit dem Text.
-function TextBlock({ text, onAendern }) {
+// Das iPhone rückt den Text in mehrzeiligen Feldern links und rechts um ein paar Punkte ein, ohne es zu verraten.
+// Einmal gemessen: Ab welcher Breite passt eine Zeile noch auf eine Zeile?
+let feldRand = null;
+function messeFeldRand() {
+  if (feldRand !== null) return feldRand;
+  const stil = 'position:absolute;left:-999px;top:0;margin:0;padding:0;border:0;min-height:0;font:16px/20px monospace;letter-spacing:0;visibility:hidden;';
+  const zeile = document.createElement('span');
+  const feld = document.createElement('textarea');
+  zeile.style.cssText = `${stil}white-space:pre`;
+  feld.style.cssText = `${stil}height:0;overflow:hidden;resize:none;overflow-wrap:anywhere`;
+  zeile.textContent = 'xxxxxxxxxx';
+  feld.value = zeile.textContent;
+  document.body.append(zeile, feld);
+  const breite = Math.ceil(zeile.getBoundingClientRect().width);
+  let mehr = 0;
+  while (mehr < 14) {
+    feld.style.width = `${breite + mehr}px`;
+    if (feld.scrollHeight < 30) break;
+    mehr += 1;
+  }
+  zeile.remove();
+  feld.remove();
+  feldRand = mehr < 14 ? Math.floor(mehr / 2) : 0;
+  return feldRand;
+}
+
+// Mehrzeiliges Feld, das mit dem Text wächst: Ein Zwilling mit demselben Text liegt dahinter und gibt die Höhe vor.
+//   gemalt    – der Zwilling ist zu sehen (formatiert), der Text im Feld selbst durchsichtig
+//   einzeilig – Umbrüche gibt es nur, wo die Zeile voll ist (Titel). Enter schließt die Tastatur.
+function WachsFeld({ klasse = '', text, name, platzhalter, laenge, einzeilig = false, gemalt = false, kennung = null, feld = null, onAendern, onEingabe }) {
+  const eigenes = useRef(null);
+  const huelle = useRef(null);
+  const ref = feld || eigenes;
+  const [passt, setPasst] = useState(true);
+
+  useLayoutEffect(() => { huelle.current.style.setProperty('--feld-rand', `${messeFeldRand()}px`); }, []);
+  // Ganz selten bricht das Feld anders um als sein Zwilling (Rundung an den Rändern der Formate). Dann läge die
+  // Schreibmarke neben dem gemalten Text, und das Feld zeigt seinen Text lieber selbst, ohne Formatierung.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    el.style.cssText = 'height:0;min-height:0';
+    const hoehe = el.scrollHeight;
+    el.style.cssText = '';
+    const bild = huelle.current.firstElementChild;
+    const gleich = Math.abs(bild.lastElementChild.getBoundingClientRect().bottom - bild.getBoundingClientRect().top - hoehe) < 4;
+    if (!gleich) el.style.height = `${hoehe}px`;
+    setPasst(gleich);
+  }, [text]);
+
+  const eingabe = (e) => (onEingabe ? onEingabe(e) : onAendern(einzeilig ? e.target.value.replace(/\s*\n\s*/g, ' ') : e.target.value));
+  return html`
+    <div class=${`wachs ${klasse} ${gemalt && passt ? 'gemalt' : ''}`} ref=${huelle}>
+      <${SchreibBild} text=${text} />
+      <textarea ref=${ref} rows="1" aria-label=${name} placeholder=${platzhalter} maxlength=${laenge || null} enterkeyhint=${einzeilig ? 'done' : null}
+        data-block=${kennung} value=${text} onInput=${eingabe}
+        onKeyDown=${einzeilig ? (e) => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } } : null}></textarea>
+    </div>
+  `;
+}
+
+// Textblock auf dem linierten Blatt. Die Leiste oben formatiert in dem Block, in dem die Schreibmarke steht.
+//   anmelden – übergibt der Leiste die Funktion, die hier formatiert
+function TextBlock({ text, kennung, onAendern, anmelden }) {
   const feld = useRef(null);
   const auswahl = useRef(null); // nach dem nächsten Zeichnen zu setzende Auswahl
 
@@ -518,11 +713,10 @@ function TextBlock({ text, onAendern }) {
     onAendern(ergebnis.text);
   };
 
-  const format = (art) => {
+  anmelden((art) => {
     const el = feld.current;
-    if (!el) return;
-    wende(formatiere(art, el.value, el.selectionStart, el.selectionEnd));
-  };
+    if (el) wende(formatiere(art, el.value, el.selectionStart, el.selectionEnd));
+  });
 
   const eingabe = (e) => {
     const el = e.target;
@@ -538,21 +732,8 @@ function TextBlock({ text, onAendern }) {
     onAendern(neu);
   };
 
-  return html`
-    <div class="text-block">
-      <div class="format-leiste" role="toolbar" aria-label="Formatierung">
-        ${FORMATE.map((f) => html`
-          <button type="button" aria-label=${f.name} title=${f.name}
-            onMouseDown=${(e) => e.preventDefault()} onClick=${() => format(f.art)}>
-            <${Icon} name=${f.icon} groesse=${19} />
-          </button>
-        `)}
-      </div>
-      <div class="wachs" data-wert=${text}>
-        <textarea ref=${feld} class="feld" rows="3" aria-label="Text" placeholder="Schreib los …" value=${text} onInput=${eingabe}></textarea>
-      </div>
-    </div>
-  `;
+  return html`<${WachsFeld} klasse="papier-text" feld=${feld} text=${text} name="Text" platzhalter="Schreib los …" gemalt=${true}
+    kennung=${kennung} onEingabe=${eingabe} />`;
 }
 
 const MAX_SPALTEN = 6;
@@ -622,7 +803,7 @@ function leseZahl(text) {
   return Number.isFinite(zahl) ? zahl : null;
 }
 
-function Tracker({ notiz }) {
+function Tracker({ notiz, zurueck }) {
   const [datum, setDatum] = useState(heute());
   const [eingabe, setEingabe] = useState('');
   const [fehler, setFehler] = useState('');
@@ -631,7 +812,6 @@ function Tracker({ notiz }) {
   const [offen, setOffen] = useState(null); // Messwert, der gerade bearbeitet wird
   const [bearbeiten, setBearbeiten] = useState(false);
   const tag = heute();
-  const einheit = notiz.einheit ? ` ${notiz.einheit}` : '';
   const alle = notizen.messwerte(notiz);
   const gezeigt = zeitraum ? alle.filter((m) => m.datum >= plusTage(tag, -zeitraum + 1)) : alle;
   const neueste = [...alle].reverse();
@@ -650,30 +830,19 @@ function Tracker({ notiz }) {
     return null;
   };
 
-  const kacheln = [];
-  if (gezeigt.length) {
-    const werte = gezeigt.map((m) => m.wert);
-    const letzter = gezeigt[gezeigt.length - 1];
-    const unterschied = letzter.wert - gezeigt[0].wert;
-    kacheln.push({ name: `Letzter Wert, ${tagLesbar(letzter.datum)}`, wert: `${notizen.zahlText(letzter.wert)}${einheit}` });
-    kacheln.push({
-      name: 'Veränderung im Zeitraum',
-      wert: gezeigt.length > 1 ? `${unterschied > 0 ? '+' : unterschied < 0 ? '−' : '±'}${notizen.zahlText(Math.abs(unterschied))}${einheit}` : 'Noch offen',
-    });
-    kacheln.push({ name: 'Niedrigster Wert', wert: `${notizen.zahlText(Math.min(...werte))}${einheit}` });
-    kacheln.push({ name: 'Höchster Wert', wert: `${notizen.zahlText(Math.max(...werte))}${einheit}` });
-  }
+  const werte = gezeigt.map((m) => m.wert);
+  const letzter = gezeigt[gezeigt.length - 1];
+  const unterschied = gezeigt.length > 1 ? letzter.wert - gezeigt[0].wert : null;
 
   return html`
-    <div class="seite">
-      <div class="leiste">
-        <${Angaben} notiz=${notiz} zusatz=${notiz.einheit ? `Messwerte in ${notiz.einheit}` : 'Messwerte'} />
-        <button class="knopf-text" type="button" onClick=${() => setBearbeiten(true)}>Bearbeiten</button>
-      </div>
+    <div class="seite karten">
+      <${NotizKopf} notiz=${notiz} zurueck=${zurueck} titel=${notiz.titel} zusatz=${notiz.einheit ? `Messwerte in ${notiz.einheit}` : 'Messwerte'}>
+        <${MehrKnopf} notiz=${notiz} onAngaben=${() => setBearbeiten(true)} />
+      <//>
 
       <section class="abschnitt">
         <div class="abschnitt-kopf"><h2>Neuer Wert</h2></div>
-        <form class="karte wert-neu" novalidate onSubmit=${hinzu}>
+        <form class="wert-neu" novalidate onSubmit=${hinzu}>
           <label>
             <span>Datum</span>
             <input class="feld" type="date" max=${tag} value=${datum} onInput=${(e) => { setDatum(e.target.value); setFehler(''); }} />
@@ -683,53 +852,62 @@ function Tracker({ notiz }) {
             <input class="feld" type="text" inputmode="decimal" enterkeyhint="done" placeholder="0" value=${eingabe}
               onInput=${(e) => { setEingabe(e.target.value); setFehler(''); }} />
           </label>
-          <button class="knopf" type="submit" aria-label="Wert eintragen"><${Icon} name="plus" /></button>
+          <button class="punkt-plus" type="submit" aria-label="Wert eintragen"><${Icon} name="plus" groesse=${20} /></button>
           ${fehler && html`<p class="fehlertext" role="alert">${fehler}</p>`}
         </form>
       </section>
 
-      <section class="abschnitt">
+      <section class="abschnitt n-verlauf">
         <div class="abschnitt-kopf"><h2>Verlauf</h2></div>
         <div class="wahl" role="group" aria-label="Zeitraum">
           ${ZEITRAEUME.map((z) => html`
             <button type="button" class=${zeitraum === z.wert ? 'aktiv' : ''} aria-pressed=${zeitraum === z.wert} onClick=${() => setZeitraum(z.wert)}>${z.name}</button>
           `)}
         </div>
-        <div class="karte kurve-karte">
-          ${gezeigt.length ? html`<${Kurve} werte=${gezeigt} einheit=${notiz.einheit} />` : html`
-            <p class="leer-zeile">${alle.length ? 'In diesem Zeitraum gibt es keine Werte.' : 'Noch keine Werte. Trag oben den ersten ein.'}</p>
-          `}
-        </div>
-        ${kacheln.length > 0 && html`
-          <dl class="zahlen-raster">
-            ${kacheln.map((k) => html`<div><dt>${k.name}</dt><dd>${k.wert}</dd></div>`)}
+        ${letzter ? html`
+          <div class="n-stand">
+            <div>
+              <strong>${notizen.zahlText(letzter.wert)}${notiz.einheit && html` <small>${notiz.einheit}</small>`}</strong>
+              <span>${tagLesbar(letzter.datum)}</span>
+            </div>
+            ${unterschied !== null && html`
+              <div>
+                <b>${unterschied > 0 ? '+' : unterschied < 0 ? '−' : '±'}${mitEinheit(notiz, Math.abs(unterschied))}</b>
+                <span>im Zeitraum</span>
+              </div>
+            `}
+          </div>
+          <${Kurve} werte=${gezeigt} einheit=${notiz.einheit} />
+          <dl class="n-grenzen">
+            <div><dt>Niedrigster Wert</dt><dd>${mitEinheit(notiz, Math.min(...werte))}</dd></div>
+            <div><dt>Höchster Wert</dt><dd>${mitEinheit(notiz, Math.max(...werte))}</dd></div>
           </dl>
+        ` : html`
+          <p class="leer-zeile">${alle.length ? 'In diesem Zeitraum gibt es keine Werte.' : 'Noch keine Werte. Trag oben den ersten ein.'}</p>
         `}
       </section>
 
       ${alle.length > 0 && html`
         <section class="abschnitt">
           <div class="abschnitt-kopf"><h2>Einträge</h2><span>${alle.length}</span></div>
-          <ul class="gruppe">
+          <ul class="gruppe n-eintraege">
             ${liste.map((m) => html`
               <li class="zeile" key=${m.id} data-lang=${`messwert:${m.id}`}>
-                <button class="zeile-haupt wert-zeile" type="button" onClick=${() => setOffen(m)}>
+                <button class="zeile-haupt" type="button" onClick=${() => setOffen(m)}>
                   <span class="zeile-text"><strong>${tagLesbar(m.datum)}</strong></span>
-                  <span class="zeile-zahl">${notizen.zahlText(m.wert)}${einheit}</span>
+                  <span class="zeile-zahl">${mitEinheit(notiz, m.wert)}</span>
                   <${Icon} name="chevron-right" groesse=${18} klasse="zeile-pfeil" />
                 </button>
               </li>
             `)}
           </ul>
           ${neueste.length > 7 && html`
-            <button class="knopf-text" type="button" onClick=${() => setAlleZeigen(!alleZeigen)}>
+            <button class="karte-mehr" type="button" onClick=${() => setAlleZeigen(!alleZeigen)}>
               ${alleZeigen ? 'Weniger zeigen' : `Alle ${neueste.length} Einträge zeigen`}
             </button>
           `}
         </section>
       `}
-
-      <${Aktionen} notiz=${notiz} />
 
       ${offen && html`<${MesswertBlatt} notiz=${notiz} messwert=${offen} onSchliessen=${() => setOffen(null)} />`}
       ${bearbeiten && html`<${NotizNeuBlatt} art="tracker" vorhanden=${notiz} onSchliessen=${() => setBearbeiten(false)} />`}
