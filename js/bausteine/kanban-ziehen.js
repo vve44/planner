@@ -25,7 +25,8 @@ export function richteKartenZiehenEin(wurzel, onAblegen) {
   // Wohin würde die Karte fallen? { spalteId, index, el (Karte davor oder null), liste, erledigt }
   function findeZiel(x, y) {
     zug.geist.style.display = 'none';
-    const unter = document.elementFromPoint(x, y);
+    // Eine offene Meldung kann über dem Board liegen. Gesucht wird, was an der Stelle im Board liegt.
+    const unter = document.elementsFromPoint(x, y).find((e) => wurzel.contains(e));
     zug.geist.style.display = '';
     const spalte = unter && unter.closest ? unter.closest('.board-spalte[data-spalte]') : null;
     if (!spalte) return null;

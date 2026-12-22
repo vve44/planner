@@ -298,16 +298,8 @@ function WiederherstellenBlatt({ onSchliessen }) {
   // Schritt 3: Vorschau und Bestätigung
   const zeilen = Object.entries(inhalt.zaehler);
   return html`
-    <${Blatt} titel="Vorschau" onSchliessen=${onSchliessen}>
-      <div class="formular">
-        <p>Backup vom <strong>${datumMitZeit(inhalt.erstelltAm)}</strong></p>
-        ${zeilen.length ? html`
-          <ul class="vorschau-liste">
-            ${zeilen.map(([typ, anzahl]) => html`
-              <li><span>${TYP_NAMEN[typ] || typ}</span><strong>${anzahl}</strong></li>
-            `)}
-          </ul>
-        ` : html`<p class="text-leise">Dieses Backup enthält keine Einträge.</p>`}
+    <${Blatt} titel="Vorschau" onSchliessen=${onSchliessen} fuss=${html`
+      <div class="fuss-stapel">
         <div class="hinweis wichtig">
           <${Icon} name="triangle-alert" />
           <p>Das Wiederherstellen ersetzt alle Daten, die jetzt in der App sind.</p>
@@ -317,6 +309,17 @@ function WiederherstellenBlatt({ onSchliessen }) {
           ${arbeitet ? 'Daten werden ersetzt …' : 'Daten ersetzen'}
         </button>
         <button class="knopf breit leise" type="button" onClick=${onSchliessen}>Abbrechen</button>
+      </div>
+    `}>
+      <div class="formular">
+        <p>Backup vom <strong>${datumMitZeit(inhalt.erstelltAm)}</strong></p>
+        ${zeilen.length ? html`
+          <ul class="vorschau-liste">
+            ${zeilen.map(([typ, anzahl]) => html`
+              <li><span>${TYP_NAMEN[typ] || typ}</span><strong>${anzahl}</strong></li>
+            `)}
+          </ul>
+        ` : html`<p class="text-leise">Dieses Backup enthält keine Einträge.</p>`}
       </div>
     <//>
   `;

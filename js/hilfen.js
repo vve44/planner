@@ -160,6 +160,28 @@ export function tagAusfuehrlich(text) {
   return d.getFullYear() === new Date().getFullYear() ? lang : `${lang} ${d.getFullYear()}`;
 }
 
+// "Di., 22. Dezember", in einem anderen Jahr kürzer mit Jahreszahl: "Do., 30. Sept. 2027".
+// Für den Titel der Tagesansicht im Kalender.
+const FORMAT_TITEL_TAG = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'long' });
+const FORMAT_TITEL_TAG_JAHR = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'short', year: 'numeric' });
+export function tagAlsTitel(text) {
+  const d = datumAusText(text);
+  const format = d.getFullYear() === new Date().getFullYear() ? FORMAT_TITEL_TAG : FORMAT_TITEL_TAG_JAHR;
+  return `${wochentagKurz(text)}., ${format.format(d)}`;
+}
+
+// "21. – 27. Dezember" oder "28. Dez. – 3. Jan.", mit Jahr, wenn es nicht das laufende ist.
+const FORMAT_MONAT_LANG = new Intl.DateTimeFormat('de-DE', { month: 'long' });
+const FORMAT_TAG_MONAT_KURZ = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'short' });
+export function wocheLesbar(montag) {
+  const a = datumAusText(montag);
+  const b = datumAusText(plusTage(montag, 6));
+  const text = a.getMonth() === b.getMonth()
+    ? `${a.getDate()}. – ${b.getDate()}. ${FORMAT_MONAT_LANG.format(b)}`
+    : `${FORMAT_TAG_MONAT_KURZ.format(a)} – ${FORMAT_TAG_MONAT_KURZ.format(b)}`;
+  return b.getFullYear() === new Date().getFullYear() ? text : `${text} ${b.getFullYear()}`;
+}
+
 // Für Sätze: "heute", "gestern", "morgen" oder "am Di, 24. Nov."
 export function tagImSatz(text) {
   const abstand = tageZwischen(heute(), text);

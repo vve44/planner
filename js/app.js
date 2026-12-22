@@ -123,9 +123,10 @@ function App() {
     }
   }
 
-  // Der Tab „Heute“ hat seit 10.0.0 den Dashboard-Look: hellgrau mit weißen Karten. Begrüßung und Datum
-  // stehen dort in der ersten Karte, deshalb hat er keine Titelzeile.
+  // Der Tab „Heute“ hat seit 10.0.0 den Dashboard-Look: hellgrau mit weißen Karten.
   const dashboard = route.name === 'heute';
+  // „Heute“ und „Kalender“ haben keine Titelzeile: Dort steht der Titel (Begrüßung oder Zeitraum) in der Seite.
+  const ohneTitel = dashboard || route.name === 'kalender';
 
   // Beim Seitenwechsel nach oben springen.
   useEffect(() => {
@@ -138,7 +139,7 @@ function App() {
 
   return html`
     <div class="status-band" aria-hidden="true"></div>
-    <header class="kopf">
+    <header class=${`kopf ${ohneTitel ? 'ohne-titel' : ''}`}>
       <nav class="menue" aria-label="Bereiche">
         ${TABS.map((t) => html`
           <button type="button" key=${t.route} class=${`menue-pille ${tab === t.route ? 'aktiv' : ''}`}
@@ -147,7 +148,7 @@ function App() {
           </button>
         `)}
       </nav>
-      ${!dashboard && html`
+      ${!ohneTitel && html`
         <div class="kopf-zeile">
           ${zurueck && html`
             <button class="kopf-zurueck" type="button" aria-label="Zurück" onClick=${() => geheZu(zurueck)}>

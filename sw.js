@@ -4,7 +4,7 @@
 
 // Bei jeder neuen Etappe wird diese Versionsnummer erhöht. Daran erkennt das
 // Handy, dass es neue Dateien gibt.
-const VERSION = 'planner-10.2.0';
+const VERSION = 'planner-10.3.0';
 
 // Alle Dateien der App. Die Liste wird beim Zusammenstellen automatisch gefüllt.
 /* DATEIEN-ANFANG */
@@ -16,9 +16,9 @@ const DATEIEN = [
   'fonts/manrope.woff2',
   'fonts/montserrat.woff2',
   'fonts/outfit.woff2',
-  'icons/icon-180.png',
-  'icons/icon-192.png',
-  'icons/icon-512.png',
+  'icons/planner-180.png',
+  'icons/planner-192.png',
+  'icons/planner-512.png',
   'index.html',
   'js/aktualisierung.js',
   'js/ansichten/aufgaben.js',

@@ -192,3 +192,10 @@ export function TerminBlatt({ offen, onSchliessen }) {
     <//>
   `;
 }
+
+// Uhrzeit eines Termins in Listen: "09:00 – 10:00" als zwei Zeilen, der Beginn und darunter leiser das Ende.
+// Andere Angaben ("Ganztägig", "ab 19:00", "Aufgabe") bleiben eine Zeile.
+export function Zeitangabe({ text }) {
+  const [von, bis] = String(text).split(' – ');
+  return html`<span class="agenda-zeit" aria-label=${bis ? `${von} bis ${bis} Uhr` : null}>${von}${bis && html`<small>${bis}</small>`}</span>`;
+}

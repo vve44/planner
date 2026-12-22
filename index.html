@@ -6,18 +6,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="Persönlicher Planer: Kalender, Aufgaben, Habits und Notizen.">
   <meta name="robots" content="noindex, nofollow">
-  <meta name="theme-color" content="#000000">
+  <meta name="theme-color" content="#edeef0">
 
-  <!-- Start vom Home-Bildschirm wie eine App (iPhone) -->
+  <!-- Start vom Home-Bildschirm wie eine App (iPhone).
+       Absichtlich ohne apple-mobile-web-app-status-bar-style (bis 10.2.0 "black-translucent"):
+       Damit legt iOS ab Version 26 einen unscharfen Verlauf über den oberen Rand der App.
+       Ohne die Angabe beginnt die App unter der Statusleiste, und iOS färbt diese in der Farbe
+       der Seite. iOS merkt sich die Angabe beim Hinzufügen des Icons, ältere Icons behalten also
+       den Verlauf (siehe css/app.css, oben-verlauf). -->
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Planner">
   <meta name="format-detection" content="telephone=no">
 
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="apple-touch-icon" href="icons/icon-180.png">
-  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/planner-180.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/planner-192.png">
   <link rel="stylesheet" href="css/app.css">
 </head>
 <body>

@@ -46,6 +46,12 @@
   --rund: 20px;
   --rund-klein: 14px;
   --oben-sicher: env(safe-area-inset-top, 0px);
+  /* Seit iOS 26 liegt über dem oberen Rand von Home-Bildschirm-Apps, die unter der Statusleiste
+     zeichnen, ein weicher Verlauf. Er macht alles unscharf, beim iPhone 13 bis 36 px unter die
+     Statusleiste, und lässt sich von der App aus nicht abschalten. Was scharf sein soll, beginnt
+     deshalb erst darunter (seit 10.2.1). Beginnt die App unter der Statusleiste (Icon ohne
+     "black-translucent" hinzugefügt), sind beide Werte 0. */
+  --oben-verlauf: calc(var(--oben-sicher) * 0.78);
   /* Auf dem iPhone endet die App vom Home-Bildschirm aus ein Stück über dem unteren
      Bildschirmrand (siehe js/bildschirm.js). Dieses Stück wird vom Sicherheitsabstand abgezogen. */
   --unten-sicher: max(0px, env(safe-area-inset-bottom, 0px) - var(--unten-luecke, 0px));
@@ -113,19 +119,25 @@ strong { font-weight: 500; }
 
 .start-hinweis { margin: auto; padding: 32px; text-align: center; color: var(--tinte-leise); }
 
-/* Schwarzes Band unter der Uhrzeit (seit 10.1.0). Die Uhrzeit von iOS ist in der App weiß
-   (black-translucent) und braucht einen dunklen Grund. Schwarz geht neben der Kamera-Aussparung
-   in den Rand über. Auf Geräten ohne Statusleiste (Computer) hat das Band die Höhe 0. */
+/* Schwarzes Band unter der Uhrzeit (seit 10.1.0), nur wenn die App unter der Statusleiste zeichnet:
+   Icons, die bis 10.2.0 hinzugefügt wurden ("black-translucent"). Die Uhrzeit ist dort weiß und
+   braucht einen dunklen Grund. Der Verlauf von iOS hellt das Band zu Grau auf, daran lässt sich
+   nichts ändern. Bei neueren Icons beginnt die App unter der Statusleiste, das Band hat die Höhe 0
+   und iOS färbt die Statusleiste in der Farbe der Seite. */
 .status-band { flex: none; height: var(--oben-sicher); background: #000; }
 
 /* Kopf: Menüleiste und Titelzeile im Dashboard-Look (seit 10.1.0), auf dem Grund der Seite.
    Die Farben sind fest, sie hängen nicht von der Farbwelt der Seite ab. */
 .kopf {
   flex: none;
-  padding: 10px 14px 0;
+  position: relative; /* Schatten der Menüleiste liegt über dem Inhalt */
+  z-index: 3;
+  padding: max(10px, var(--oben-verlauf)) 14px 0;
   background: var(--grund);
   color: #1c1c1e;
 }
+/* Tab „Heute“ ohne Titelzeile: etwas Luft unter der Menüleiste, damit ihr Schatten nicht abgeschnitten wird */
+.kopf.ohne-titel { padding-bottom: 8px; }
 
 /* Menüleiste: weiße Leiste mit vier Pillen, der aktive Tab ist schwarz */
 .menue {
@@ -298,7 +310,7 @@ strong { font-weight: 500; }
 /* Runder Plus-Knopf unten rechts */
 .knopf-plus {
   position: sticky;
-  bottom: 16px;
+  bottom: calc(var(--unten-sicher) + 16px);
   align-self: flex-end;
   margin-top: auto;
   width: 58px;
@@ -308,11 +320,12 @@ strong { font-weight: 500; }
   border-radius: 50%;
   background: var(--akzent);
   color: #fff;
-  box-shadow: 0 8px 22px rgba(20, 20, 28, 0.24);
+  box-shadow: 0 4px 12px rgba(20, 20, 28, 0.24); /* endet über dem unteren Rand der App */
 }
 .knopf-plus:active { background: var(--akzent-tief); }
 
 /* Auswahl aus zwei bis vier Möglichkeiten */
+/* Seit 10.3.0 weiß wie die Menüleiste */
 .wahl {
   display: grid;
   grid-auto-flow: column;
@@ -320,7 +333,8 @@ strong { font-weight: 500; }
   gap: 3px;
   padding: 3px;
   border-radius: 999px;
-  background: var(--leise-flaeche);
+  background: var(--flaeche);
+  box-shadow: var(--schatten-klein);
 }
 .wahl button { min-height: 40px; border-radius: 999px; font-size: 15px; font-weight: 500; color: var(--tinte-leise); }
 /* Ausgewählt: schwarze Pille */
@@ -698,7 +712,7 @@ input[type='date'].feld::-webkit-date-and-time-value { text-align: left; }
 .blatt-hintergrund { align-items: flex-end; }
 .blatt {
   width: 100%;
-  max-height: 92%;
+  max-height: min(92%, calc(100% - var(--oben-sicher) - var(--oben-verlauf) - 4px)); /* unter dem Verlauf von iOS */
   display: flex;
   flex-direction: column;
   background: var(--grund);
@@ -845,7 +859,8 @@ input[type='date'].feld::-webkit-date-and-time-value { text-align: left; }
 
 /* ==========================================================================
    Kalender (ab Etappe 4)
-   Seit 10.2.0 Flächen und Bedienelemente wie überall (Hellgrau, Weiß, Schwarz).
+   Seit 10.2.0 Flächen und Bedienelemente wie überall (Hellgrau, Weiß, Schwarz),
+   seit 10.3.0 Zeitraster, Monat und Listen als weiße Karten und Kacheln.
    Grün-Blau (#e1ece8, #c7dcd4, #a9c9c3, #7ba6a5, #4c6f72) bleibt für Termine
    und Aufgaben-Blöcke: Variablen --block-* innerhalb des Kalenders. Termine
    ohne Kategorie in #7ba6a5, mit Kategorie in deren Farbe (kalender-raster.js).
@@ -867,20 +882,13 @@ input[type='date'].feld::-webkit-date-and-time-value { text-align: left; }
   color: var(--tinte);
 }
 
-.kal-kopf { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 12px var(--rand) 10px; }
-.kal-nav { display: flex; align-items: center; gap: 2px; margin: 0 -8px; }
-.kal-nav h2 { flex: 1; min-width: 0; text-align: center; font-size: 17px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.kal-heute {
-  flex: none;
-  min-height: 34px;
-  padding: 0 12px;
-  border-radius: 999px;
-  background: var(--flaeche);
-  box-shadow: var(--schatten-klein);
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--tinte);
-}
+/* Kopf: Zeitraum als Titel zwischen runden Pfeilen (.d-pfeil, .d-pille wie in der Wochenleiste), darunter der Umschalter */
+.kal-kopf { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 4px 14px 10px; }
+.kal-nav { display: flex; align-items: center; gap: 4px; min-height: 42px; }
+.kal-titel { align-self: stretch; min-width: 0; display: flex; align-items: center; padding: 4px 8px; overflow: hidden; /* so hoch wie die Pfeile, das unsichtbare Datumsfeld füllt ihn ganz */ }
+.kal-titel h1 { font-size: 20px; font-weight: 600; line-height: 1.2; letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kal-titel.lang { padding: 4px 5px; }
+.kal-titel.lang h1 { font-size: 16.5px; }
 .kal-plus {
   position: absolute;
   right: 18px;
@@ -893,35 +901,54 @@ input[type='date'].feld::-webkit-date-and-time-value { text-align: left; }
   border-radius: 50%;
   background: var(--akzent);
   color: #fff;
-  box-shadow: 0 8px 22px rgba(20, 20, 28, 0.24);
+  box-shadow: 0 4px 12px rgba(20, 20, 28, 0.24);
 }
 .kal-plus:active { background: var(--akzent-tief); }
 
-.kal-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px var(--rand) 96px; display: flex; flex-direction: column; gap: 20px; }
+.kal-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 2px 14px calc(var(--unten-sicher) + 96px); display: flex; flex-direction: column; gap: 14px; }
 .kal-scroll > * { flex: none; }
-.kal-abschnitt .abschnitt-kopf h2 { color: var(--tinte-leise); }
+
+/* Tage in Monat und Agenda: weiße Karte mit dem Datum als Titel, wie die Bereiche im Tab „Heute“ */
+.kal-abschnitt { gap: 0; padding: 4px 4px 6px; border-radius: 22px; background: var(--flaeche); box-shadow: var(--schatten); }
+.kal-abschnitt .abschnitt-kopf { align-items: center; min-height: 48px; padding: 6px 8px 2px 14px; }
+.kal-abschnitt .abschnitt-kopf h2 { font-size: 18px; font-weight: 600; color: var(--tinte); letter-spacing: -0.005em; }
+.kal-abschnitt .abschnitt-kopf .knopf-text { flex: none; white-space: nowrap; min-height: 32px; padding: 0 13px; border-radius: 999px; background: var(--zart); color: var(--tinte); font-size: 13.5px; font-weight: 500; }
+.kal-abschnitt .gruppe { background: transparent; border-radius: 0; box-shadow: none; }
+.kal-abschnitt .gruppe > li + li {
+  border-top: 0;
+  background-image: linear-gradient(#ededf0, #ededf0);
+  background-repeat: no-repeat;
+  background-position: 14px 0;
+  background-size: calc(100% - 26px) 1px;
+}
 
 /* ---------- Stundenraster ----------
    Der Tageskopf steht fest. Darunter scrollt .raster-senkrecht nur hoch und runter,
    darin .raster-waagrecht nur seitlich. So folgt jede Wischbewegung einer Richtung. */
 
+/* Weiße Karte, oben abgerundet. Unten läuft sie bis zum Rand, damit möglichst viele Stunden zu sehen sind. */
 .raster-rahmen {
   --rinne: 46px;
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
+  margin: 0 14px;
+  border-radius: 22px 22px 0 0;
   background: var(--flaeche);
-  border-top: 1px solid var(--linie);
+  box-shadow: var(--schatten);
+  overflow: hidden;
 }
-.raster-rahmen.kompakt { --rinne: 36px; }
+/* Sieben Tage nebeneinander brauchen jeden Punkt Breite */
+.raster-rahmen.kompakt, .raster-rahmen.breit { margin: 0 8px; }
+.raster-rahmen.kompakt { --rinne: 34px; }
 
 .raster-kopf { flex: none; display: flex; background: var(--flaeche); border-bottom: 1px solid var(--linie); }
-.raster-ecke { flex: none; width: var(--rinne); }
+.raster-ecke { flex: none; width: var(--rinne); display: flex; justify-content: center; padding-top: 6px; }
 .kopf-fenster { flex: 1; min-width: 0; overflow: hidden; }
 .kopf-band { display: flex; will-change: transform; }
 
-.raster-senkrecht { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.raster-senkrecht { flex: 1; min-height: 0; padding-bottom: calc(var(--unten-sicher) + 8px); overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .raster-koerper { position: relative; display: flex; }
 .raster-waagrecht { flex: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
 .raster-waagrecht::-webkit-scrollbar { display: none; }
@@ -937,6 +964,23 @@ input[type='date'].feld::-webkit-date-and-time-value { text-align: left; }
 }
 .raster-rahmen.tag .tag-kopf { flex-direction: row; flex-wrap: wrap; align-items: center; padding: 8px 8px 8px 6px; }
 .tag-kopf.ablage-ziel { background: var(--zart); }
+
+/* Tagesansicht: Aufgabe für diesen Tag, oben im Tageskopf */
+.kal-schnell { width: 100%; display: flex; align-items: center; gap: 8px; }
+.kal-schnell input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--zart);
+  font-size: 16px; /* kleiner würde das iPhone beim Antippen hineinzoomen */
+}
+.kal-schnell input::placeholder { color: var(--tinte-blass); }
+.kal-schnell input:focus { outline: none; box-shadow: 0 0 0 1.5px var(--akzent); }
+.kal-schnell button { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; background: var(--akzent); color: #fff; }
+.kal-schnell button:active { background: var(--akzent-tief); }
 .tag-kopf-datum { display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 30px; font-size: 13px; color: var(--tinte-leise); }
 .tag-kopf-datum strong {
   width: 28px;
@@ -1138,27 +1182,57 @@ input[type='date'].feld::-webkit-date-and-time-value { text-align: left; }
 .raster-rahmen.kompakt .zieh-vorschau { padding: 1px 2px; border-width: 1.5px; border-radius: 5px; font-size: 9.5px; }
 
 /* Umschalter in der 7-Tage-Ansicht: alle Tage auf einen Blick oder breitere Spalten */
-.kal-zoom { flex: none; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; color: var(--tinte); }
+.kal-zoom { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; color: var(--tinte); }
 
 /* ---------- Monat ---------- */
 
-.monat { background: var(--flaeche); border-radius: var(--rund); box-shadow: var(--schatten); overflow: hidden; }
-.monat-wochentage { display: grid; grid-template-columns: repeat(7, 1fr); padding: 8px 0 4px; }
-.monat-wochentage span { text-align: center; font-size: 12.5px; color: var(--tinte-blass); }
-.monat-raster { display: grid; grid-template-columns: repeat(7, 1fr); }
-.monat-tag { min-height: 54px; padding: 5px 0 6px; display: flex; flex-direction: column; align-items: center; gap: 4px; border-top: 1px solid var(--linie); }
-.monat-tag .zahl { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; font-size: 15px; }
-.monat-tag.ausserhalb .zahl { color: var(--tinte-blass); }
+/* Seit 10.3.0 jeder Tag eine eigene weiße Kachel, Einträge als kleine Schilder (vorher Punkte) */
+.monat-wochentage { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; padding: 2px 0 5px; }
+.monat-wochentage span { text-align: center; font-size: 12.5px; color: var(--tinte-leise); }
+.monat-raster { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.monat-tag {
+  min-width: 0;
+  height: 74px;
+  padding: 4px 3px 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-radius: 12px;
+  background: var(--flaeche);
+  box-shadow: 0 1px 2px rgba(20, 20, 28, 0.04);
+  text-align: left;
+  overflow: hidden;
+}
+.monat-tag:active { background: var(--zart); }
+.monat-tag .zahl { flex: none; align-self: flex-start; min-width: 21px; height: 21px; padding: 0 3px; display: grid; place-items: center; border-radius: 999px; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .monat-tag.heute .zahl { background: var(--akzent); color: #fff; }
-.monat-tag.gewaehlt .zahl { box-shadow: 0 0 0 2px var(--akzent); }
-.monat-tag.gewaehlt:not(.heute) .zahl { background: var(--zart); }
-.monat-punkte { display: flex; gap: 3px; height: 6px; }
-.monat-punkte i { width: 6px; height: 6px; border-radius: 50%; }
+.monat-tag.gewaehlt { box-shadow: inset 0 0 0 1.5px var(--akzent); }
+.monat-tag.ausserhalb { background: rgba(255, 255, 255, 0.5); box-shadow: none; }
+.monat-tag.ausserhalb.gewaehlt { box-shadow: inset 0 0 0 1.5px var(--akzent); }
+.monat-tag.ausserhalb .zahl { color: var(--tinte-blass); font-weight: 500; }
+.monat-tag.ausserhalb .monat-schild { opacity: 0.55; }
+.monat-schild {
+  flex: none;
+  height: 14px;
+  padding: 0 2px 0 3px;
+  border-radius: 4px;
+  background: var(--block-jade);
+  color: var(--block-tinte);
+  font-size: 9.5px;
+  font-weight: 500;
+  line-height: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.monat-schild.termin { border-left: 2px solid var(--block-salbei); }
+.monat-mehr { flex: none; padding-left: 4px; font-size: 9.5px; font-weight: 500; line-height: 13px; color: var(--tinte-leise); }
 
 /* ---------- Listen in Monat und Agenda ---------- */
 
 .agenda-zeile { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 8px 12px; text-align: left; }
-.agenda-zeit { flex: none; width: 74px; font-size: 13.5px; color: var(--tinte-leise); font-variant-numeric: tabular-nums; }
+/* Beginn, darunter leiser das Ende (bausteine/termin-blatt.js, Zeitangabe) */
+.agenda-zeit { flex: none; width: 68px; padding-left: 2px; font-size: 13.5px; line-height: 1.35; color: var(--tinte); font-variant-numeric: tabular-nums; }
+.agenda-zeit small { display: block; font-size: 12.5px; color: var(--tinte-leise); }
 .agenda-farbe { flex: none; align-self: stretch; width: 4px; border-radius: 2px; }
 .agenda-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .agenda-text strong { font-weight: 400; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1473,7 +1547,7 @@ div.aufgabe-haupt { cursor: default; }
   display: flex;
   align-items: stretch;
   gap: 12px;
-  padding: 4px var(--rand) 16px;
+  padding: 4px var(--rand) calc(var(--unten-sicher) + 16px);
   overflow-x: auto;
   overflow-y: hidden;
   overscroll-behavior-x: contain;
@@ -1697,7 +1771,7 @@ li.lang-druck, li.lang-druck > .zeile-haupt, li.lang-druck .aufgabe-zeile, li.la
 
 .dashboard { background: var(--grund); color: var(--tinte); }
 
-.dashboard .seite { padding: 14px 14px calc(var(--unten-sicher) + 36px); gap: 14px; }
+.dashboard .seite { padding: 6px 14px calc(var(--unten-sicher) + 36px); gap: 14px; }
 
 /* Karten */
 .d-karte,
@@ -1832,6 +1906,8 @@ li.lang-druck, li.lang-druck > .zeile-haupt, li.lang-druck .aufgabe-zeile, li.la
   background-position: 46px 0;
   background-size: calc(100% - 58px) 1px;
 }
+/* Termine haben keinen Haken, ihre Trennlinien beginnen links bei der Uhrzeit (wie im Kalender) */
+.dashboard [data-bereich='termine'] .gruppe > li + li { background-position: 14px 0; background-size: calc(100% - 26px) 1px; }
 .dashboard .bereich .leer-zeile { padding: 8px 14px 12px; }
 .dashboard .bereich > .abschnitt > .karte { border: 0; background: transparent; box-shadow: none; padding: 6px 12px 10px 14px; }
 .dashboard li.lang-druck,

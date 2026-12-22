@@ -67,12 +67,14 @@ function farbeVon(termin) {
 //   onTermin  – ein Termin wurde angetippt (Vorkommen)
 //   onLeer    – eine freie Stelle wurde angetippt (Tag, Minute)
 //   onTag     – das Datum im Tageskopf wurde angetippt
+//   ecke      – Inhalt der Ecke links oben (die Lupe)
+//   eingabe   – nur bei 'tag': Zeile oben im Tageskopf (Aufgabe für diesen Tag)
 //
 // Aufbau: Der Tageskopf steht fest über dem Raster. Darunter scrollt ein Bereich nur
 // senkrecht, in ihm liegt ein Bereich, der nur waagrecht scrollt. So folgt das iPhone
 // je Wischbewegung nur einer Richtung. Der Tageskopf wandert beim seitlichen Scrollen mit.
 
-export function Raster({ tage, modus = 'tag', eng = false, onTermin, onLeer, onTag }) {
+export function Raster({ tage, modus = 'tag', eng = false, onTermin, onLeer, onTag, ecke = null, eingabe = null }) {
   const rahmen = useRef(null);
   const senkrecht = useRef(null);
   const waagrecht = useRef(null);
@@ -171,11 +173,12 @@ export function Raster({ tage, modus = 'tag', eng = false, onTermin, onLeer, onT
   return html`
     <div class=${`raster-rahmen ${modus} ${klein ? 'eng' : ''}`} ref=${rahmen} data-stunde=${stunde} data-beginn=${beginn} style=${`--stunde:${stunde}px;--raster-oben:${OBEN}px`}>
       <div class="raster-kopf">
-        <div class="raster-ecke"></div>
+        <div class="raster-ecke">${ecke}</div>
         <div class="kopf-fenster">
           <div class="kopf-band" ref=${band} style=${bandStil}>
             ${daten.map((d) => html`
               <div class=${`tag-kopf ${d.tag === tag0 ? 'heute' : ''}`} style=${spaltenStil} data-datum=${d.tag} key=${d.tag}>
+                ${eingabe}
                 ${tage.length > 1 && html`
                   <button type="button" class="tag-kopf-datum" aria-label=${`${tagLesbar(d.tag)} in der Tagesansicht öffnen`}
                     onClick=${() => onTag && onTag(d.tag)}>
@@ -215,9 +218,6 @@ export function Raster({ tage, modus = 'tag', eng = false, onTermin, onLeer, onT
                 `)}
                 ${d.ohneZeit.length > maxOhne && html`
                   <span class="ohne-mehr">+${d.ohneZeit.length - maxOhne}${kompakt ? '' : ' weitere'}</span>
-                `}
-                ${tage.length === 1 && !d.ganztags.length && !d.ohneZeit.length && !d.frueh.length && html`
-                  <span class="ohne-mehr">Keine ganztägigen Termine, keine Aufgaben ohne Uhrzeit</span>
                 `}
               </div>
             `)}
@@ -300,9 +300,15 @@ function richteZiehenEin(rahmen, onAblegen) {
   const quelle = (ziel) => (ziel instanceof Element ? ziel.closest('[data-zieh-id]') : null);
 
   function findeZiel(x, y) {
-    const unter = document.elementFromPoint(x, y);
-    if (!unter || !rahmen.contains(unter)) return null;
-    const spalte = unter.closest('.tag-spalte');
+    // Meldung und Plus-Knopf liegen über dem Raster. Gesucht wird, was an der Stelle im Raster liegt.
+    const unter = document.elementsFromPoint(x, y).find((e) => rahmen.contains(e));
+    if (!unter) return null;
+    // Unter der letzten Stunde bleibt etwas Rand (Home-Balken). Wer dort loslässt, meint die letzte Stunde.
+    const spalte = unter.closest('.tag-spalte') || (unter.closest('.raster-senkrecht')
+      && [...rahmen.querySelectorAll('.tag-spalte')].find((e) => {
+        const r = e.getBoundingClientRect();
+        return x >= r.left && x < r.right;
+      }));
     if (spalte) {
       const r = spalte.getBoundingClientRect();
       let min = beginn() + Math.round((((y - zug.versatzY - r.top - OBEN) / stunde()) * 60) / SCHRITT) * SCHRITT;

@@ -1,19 +1,21 @@
 // Kalender: Tag, Woche, Monat und Agenda. Termine anlegen, Aufgaben sehen und einplanen.
-// Dieser Bereich nutzt die grün-blaue Farbwelt, alles andere die warmen Brauntöne.
+// Seit 10.3.0 im Dashboard-Look: Der Zeitraum steht als Titel zwischen runden Pfeilen (antippen öffnet
+// die Datumswahl), darunter der Umschalter. Zeitraster, Monat und Listen sind weiße Karten.
+// Termine und Aufgaben-Blöcke bleiben in den Grün-Blau-Tönen bzw. in ihrer Kategoriefarbe.
 
 import { html, useState } from '../../bibliothek/preact-htm.js';
 import { Icon } from '../bausteine/icon.js';
 import { waehle } from '../bausteine/fenster.js';
 import { Raster } from '../bausteine/kalender-raster.js';
-import { TerminBlatt } from '../bausteine/termin-blatt.js';
+import { TerminBlatt, Zeitangabe } from '../bausteine/termin-blatt.js';
 import { oeffneAufgabe } from '../bausteine/aufgabe-blatt.js';
 import { useDaten } from '../haken.js';
 import * as store from '../store.js';
 import * as aufgaben from '../aufgaben.js';
 import * as termine from '../termine.js';
 import {
-  heute, plusTage, plusMonate, montagVon, monatsErster, monatLesbar, tagAusfuehrlich, spanneLesbar,
-  tagLesbar, wochentagKurz, datumAusText, minZuZeit, zeitZuMin,
+  heute, plusTage, plusMonate, montagVon, monatsErster, monatLesbar, tagAusfuehrlich, tagAlsTitel, wocheLesbar,
+  tagLesbar, wochentagKurz, datumAusText, minZuZeit, zeitZuMin, aufhellen,
 } from '../hilfen.js';
 import { WOCHENTAGE } from '../typen.js';
 
@@ -59,11 +61,15 @@ export function Kalender() {
     else setDatum(plusTage(datum, richtung * 14));
   };
 
-  let titel = tagAusfuehrlich(datum);
+  let titel = tagAlsTitel(datum);
   let zeigtHeute = datum === tag0;
-  if (ansicht === 'woche') { titel = spanneLesbar(woche[0], woche[6]); zeigtHeute = woche.includes(tag0); }
+  if (ansicht === 'woche') { titel = wocheLesbar(woche[0]); zeigtHeute = woche.includes(tag0); }
   if (ansicht === 'monat') { titel = monatLesbar(datum); zeigtHeute = datum.slice(0, 7) === tag0.slice(0, 7); }
-  if (ansicht === 'agenda') titel = `Ab ${tagLesbar(datum)}`;
+  if (ansicht === 'agenda') titel = datum === tag0 ? 'Ab heute' : `Ab ${tagAlsTitel(datum)}`;
+
+  const oeffneWahl = (e) => {
+    try { if (e.currentTarget.showPicker) e.currentTarget.showPicker(); } catch (fehler) { /* iOS öffnet die Wahl selbst */ }
+  };
 
   const oeffneTermin = (v) => setTerminOffen({ id: v.termin.id, start: v.start });
   const neuerTermin = (tag, min) => {
@@ -98,48 +104,54 @@ export function Kalender() {
   return html`
     <div class="kalender">
       <div class="kal-kopf">
+        <div class="kal-nav">
+          <button class="d-pfeil" type="button" aria-label="Zurück blättern" onClick=${() => blaettere(-1)}>
+            <${Icon} name="chevron-left" groesse=${19} />
+          </button>
+          <div class=${`kal-titel tag-wahl ${titel.length > 18 ? 'lang' : ''}`}>
+            <h1>${titel}</h1>
+            <input class="tag-wahl-feld" type="date" value=${datum} aria-label="Datum wählen"
+              onClick=${oeffneWahl} onChange=${(e) => { if (e.target.value) setDatum(e.target.value); }} />
+          </div>
+          <button class="d-pfeil" type="button" aria-label="Vor blättern" onClick=${() => blaettere(1)}>
+            <${Icon} name="chevron-right" groesse=${19} />
+          </button>
+          ${!zeigtHeute && html`<button class="d-pille" type="button" onClick=${() => setDatum(tag0)}>Heute</button>`}
+        </div>
         <div class="wahl" role="group" aria-label="Ansicht">
           ${ANSICHTEN.map((a) => html`
             <button type="button" class=${ansicht === a.wert ? 'aktiv' : ''} aria-pressed=${ansicht === a.wert} onClick=${() => setAnsicht(a.wert)}>${a.name}</button>
           `)}
         </div>
-        <div class="kal-nav">
-          <button class="knopf-rund" type="button" aria-label="Zurück blättern" onClick=${() => blaettere(-1)}>
-            <${Icon} name="chevron-left" />
-          </button>
-          <h2>${titel}</h2>
-          ${!zeigtHeute && html`<button class="kal-heute" type="button" onClick=${() => setDatum(tag0)}>Heute</button>`}
-          ${ansicht === 'woche' && html`
-            <button class="kal-zoom" type="button" aria-pressed=${wocheBreit}
-              aria-label=${wocheBreit ? 'Alle 7 Tage auf einen Blick zeigen' : 'Tage größer zeigen und seitlich scrollen'}
-              onClick=${() => store.setzeEinstellung('kalender.wocheBreit', !wocheBreit)}>
-              <${Icon} name=${wocheBreit ? 'zoom-out' : 'zoom-in'} groesse=${21} />
-            </button>
-          `}
-          ${ansicht === 'tag' && html`
+      </div>
+
+      ${ansicht === 'tag' && html`
+        <${Raster} key="tag" tage=${[datum]} modus="tag" eng=${!tagGross} onTermin=${oeffneTermin} onLeer=${neuerTermin}
+          ecke=${html`
             <button class="kal-zoom" type="button" aria-pressed=${tagGross}
               aria-label=${tagGross ? 'Stunden kleiner zeigen' : 'Stunden größer zeigen'}
               onClick=${() => store.setzeEinstellung('kalender.tagGross', !tagGross)}>
-              <${Icon} name=${tagGross ? 'zoom-out' : 'zoom-in'} groesse=${21} />
+              <${Icon} name=${tagGross ? 'zoom-out' : 'zoom-in'} groesse=${20} />
             </button>
           `}
-          <button class="knopf-rund" type="button" aria-label="Vor blättern" onClick=${() => blaettere(1)}>
-            <${Icon} name="chevron-right" />
-          </button>
-        </div>
-        ${ansicht === 'tag' && html`
-          <form class="schnell-eingabe" onSubmit=${schnellAufgabe}>
-            <input class="feld" type="text" maxlength="200" enterkeyhint="done" aria-label="Neue Aufgabe für diesen Tag"
-              placeholder="Aufgabe für diesen Tag" value=${entwurf} onInput=${(e) => setEntwurf(e.target.value)} />
-            <button class="knopf" type="submit" aria-label="Aufgabe hinzufügen"><${Icon} name="plus" /></button>
-          </form>
-        `}
-      </div>
-
-      ${ansicht === 'tag' && html`<${Raster} key="tag" tage=${[datum]} modus="tag" eng=${!tagGross} onTermin=${oeffneTermin} onLeer=${neuerTermin} />`}
+          eingabe=${html`
+            <form class="kal-schnell" onSubmit=${schnellAufgabe}>
+              <input type="text" maxlength="200" enterkeyhint="done" aria-label="Neue Aufgabe für diesen Tag"
+                placeholder="Aufgabe für diesen Tag" value=${entwurf} onInput=${(e) => setEntwurf(e.target.value)} />
+              <button type="submit" aria-label="Aufgabe hinzufügen"><${Icon} name="plus" groesse=${19} /></button>
+            </form>
+          `} />
+      `}
       ${ansicht === 'woche' && html`
         <${Raster} key="woche" tage=${woche} modus=${wocheBreit ? 'breit' : 'kompakt'} onTermin=${oeffneTermin} onLeer=${neuerTermin}
-          onTag=${(tag) => { setDatum(tag); setAnsicht('tag'); }} />
+          onTag=${(tag) => { setDatum(tag); setAnsicht('tag'); }}
+          ecke=${html`
+            <button class="kal-zoom" type="button" aria-pressed=${wocheBreit}
+              aria-label=${wocheBreit ? 'Alle 7 Tage auf einen Blick zeigen' : 'Tage größer zeigen und seitlich scrollen'}
+              onClick=${() => store.setzeEinstellung('kalender.wocheBreit', !wocheBreit)}>
+              <${Icon} name=${wocheBreit ? 'zoom-out' : 'zoom-in'} groesse=${19} />
+            </button>
+          `} />
       `}
       ${ansicht === 'monat' && html`
         <${Monat} datum=${datum} onTag=${setDatum} onTagOeffnen=${(tag) => { setDatum(tag); setAnsicht('tag'); }} onTermin=${oeffneTermin} />
@@ -180,7 +192,7 @@ function TagesListe({ zeilen, onTermin }) {
             data-lang=${z.art === 'termin' ? `termin:${z.v.termin.id}:${z.v.start}` : `aufgabe:${z.a.id}`}>
             <button type="button" class=${`agenda-zeile ${fertig ? 'erledigt' : ''}`}
               onClick=${() => (z.art === 'termin' ? onTermin(z.v) : oeffneAufgabe({ id: z.a.id }))}>
-              <span class="agenda-zeit">${z.zeit}</span>
+              <${Zeitangabe} text=${z.zeit} />
               <i class="agenda-farbe" style=${`background:${z.farbe}`}></i>
               <span class="agenda-text">
                 <strong>${z.titel}</strong>
@@ -196,7 +208,9 @@ function TagesListe({ zeilen, onTermin }) {
   `;
 }
 
-// ---------- Monat ----------
+// ---------- Monat: jeder Tag eine Kachel mit seinen Einträgen als kleine Schilder ----------
+
+const SCHILDER = 3; // So viele Zeilen passen in eine Kachel. Bei mehr Einträgen steht in der letzten "+n".
 
 function Monat({ datum, onTag, onTagOeffnen, onTermin }) {
   const erster = monatsErster(datum);
@@ -230,9 +244,11 @@ function Monat({ datum, onTag, onTagOeffnen, onTermin }) {
                 aria-pressed=${tag === datum}
                 onClick=${() => (tag === datum ? onTagOeffnen(tag) : onTag(tag))}>
                 <span class="zahl">${datumAusText(tag).getDate()}</span>
-                <span class="monat-punkte">
-                  ${eintraege.slice(0, 4).map((z) => html`<i style=${`background:${z.farbe}`}></i>`)}
-                </span>
+                ${eintraege.slice(0, eintraege.length > SCHILDER ? SCHILDER - 1 : SCHILDER).map((z) => html`
+                  <span class=${`monat-schild ${z.art}`}
+                    style=${z.art === 'termin' ? `background:${aufhellen(z.farbe, 0.6)};border-left-color:${z.farbe}` : ''}>${z.titel}</span>
+                `)}
+                ${eintraege.length > SCHILDER && html`<span class="monat-mehr">+${eintraege.length - SCHILDER + 1}</span>`}
               </button>
             `;
           })}

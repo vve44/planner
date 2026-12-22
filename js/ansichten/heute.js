@@ -27,13 +27,13 @@ import * as termine from '../termine.js';
 import * as habits from '../habits.js';
 import * as layout from '../heute-layout.js';
 import { fortschrittAm } from '../tagesfortschritt.js';
-import { TerminBlatt } from '../bausteine/termin-blatt.js';
+import { TerminBlatt, Zeitangabe } from '../bausteine/termin-blatt.js';
 import { HabitZeile } from '../bausteine/habit-teile.js';
 import { ZyklusHeute } from './zyklus.js';
 import { GartenKlein } from './garten.js';
 import {
   heute, istInstalliert, vorTagen, tagLesbar, tagImSatz, dauerLesbar, jetztMin, datumAusText, datumLokal,
-  plusTage, tageZwischen, tagAusfuehrlich, montagVon, wochentagKurz,
+  plusTage, tageZwischen, tagAusfuehrlich, montagVon, wochentagKurz, wocheLesbar,
 } from '../hilfen.js';
 
 const TERMIN_FARBE = '#7ba6a5';
@@ -102,20 +102,7 @@ function KopfKarte({ tag }) {
 
 // ---------- Wochenleiste ----------
 
-const FORMAT_MONAT_LANG = new Intl.DateTimeFormat('de-DE', { month: 'long' });
-const FORMAT_TAG_MONAT = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'short' });
 const FORMAT_TAG_LANG = new Intl.DateTimeFormat('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
-
-// "21. – 27. Dezember" oder "28. Dez. – 3. Jan.", mit Jahr, wenn es nicht das laufende ist.
-function wocheLesbar(montag) {
-  const sonntag = plusTage(montag, 6);
-  const a = datumAusText(montag);
-  const b = datumAusText(sonntag);
-  const text = a.getMonth() === b.getMonth()
-    ? `${a.getDate()}. – ${b.getDate()}. ${FORMAT_MONAT_LANG.format(b)}`
-    : `${FORMAT_TAG_MONAT.format(a)} – ${FORMAT_TAG_MONAT.format(b)}`;
-  return b.getFullYear() === new Date().getFullYear() ? text : `${text} ${b.getFullYear()}`;
-}
 
 // Ring um die Tageszahl: Anteil des Erledigten. Ist alles erledigt, wird er grün.
 function TagesRing({ nummer, anteil, gesamt }) {
@@ -434,7 +421,7 @@ function TermineAm({ tag, kopfLang }) {
           return html`
             <li key=${`${v.termin.id}-${v.start}`} data-lang=${`termin:${v.termin.id}:${v.start}`}>
               <button type="button" class=${`agenda-zeile ${vorbei ? 'vorbei' : ''}`} onClick=${() => setOffen({ id: v.termin.id, start: v.start })}>
-                <span class="agenda-zeit">${zeit}</span>
+                <${Zeitangabe} text=${zeit} />
                 <i class="agenda-farbe" style=${`background:${kategorieDa ? kategorie.farbe : TERMIN_FARBE}`}></i>
                 <span class="agenda-text">
                   <strong>${v.termin.titel}</strong>
@@ -626,7 +613,29 @@ function InstallHinweis() {
   `;
 }
 
+// Frisch zum Home-Bildschirm hinzugefügt und noch ohne Daten: Jedes Icon hat seinen eigenen Speicher
+// und startet leer (neues Icon, neues Handy). Dann geht es zuerst ums Einspielen eines Backups (seit 10.3.0).
+function istLeer() {
+  return store.alleDatensaetze().every((d) => d.istMerkliste);
+}
+
 function BackupKarte({ status }) {
+  if (!status.eingerichtet && istInstalliert() && istLeer()) {
+    return html`
+      <section class="karte hinweis-karte">
+        <span class="karte-icon"><${Icon} name="upload" /></span>
+        <div>
+          <h2>Schon ein Backup?</h2>
+          <p>
+            Dieses Icon startet ohne Daten. Hast du ein Backup, spiel es jetzt ein,
+            bevor du etwas einträgst. Danach ist alles wieder da.
+          </p>
+          <button class="knopf" type="button" onClick=${() => oeffneBackup('wiederherstellen')}>Backup wiederherstellen</button>
+          <button class="knopf leise" type="button" onClick=${() => oeffneBackup('einrichten')}>Nein, Backup einrichten</button>
+        </div>
+      </section>
+    `;
+  }
   if (!status.eingerichtet) {
     return html`
       <section class="karte hinweis-karte">
