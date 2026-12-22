@@ -128,7 +128,7 @@ export function Pool({ teil }) {
                     <span class="aufgabe-titel">${e.titel}</span>
                     <span class="aufgabe-meta">
                       <span><${Icon} name="repeat" groesse=${14} /> ${pools.abstandText(e)}</span>
-                      <span class=${zuSpaet ? 'warnung' : an ? 'gold' : ''}>
+                      <span class=${zuSpaet ? 'warnung' : an ? 'mittel' : ''}>
                         <${Icon} name="calendar" groesse=${14} /> ${zuSpaet ? 'War dran:' : 'Dran:'} ${tagLesbar(e.naechsteFaelligkeit)}
                       </span>
                       ${eingeplant && html`<span>Als Aufgabe eingeplant</span>`}

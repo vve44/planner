@@ -1,12 +1,16 @@
-// Tagesbereich: der Stand eines Tages, normalerweise des heutigen.
-// Über die Pfeile im Kopf (oder das Datum) springt die Ansicht zu anderen Tagen: #/heute/2026-11-20.
-// An vergangenen Tagen lassen sich Habits und Tagesroutinen nachtragen, kommende Tage sind eine Vorschau.
+// Tagesbereich im Dashboard-Look (seit 10.0.0): der Stand eines Tages, normalerweise des heutigen.
 //
-// Die Bereiche (Level, Termine, Habits, Tagesroutinen, Überfällig, Aufgaben, Vorschläge, Zyklus)
-// stehen in der Reihenfolge, die die Nutzerin gewählt hat, und lassen sich ausblenden (heute-layout.js).
+// Oben stehen eine Karte mit Begrüßung, Datum, Tagesfortschritt und dem kleinen Garten mit Level
+// und darunter die Wochenleiste (Mo–So mit Fortschrittsring je Tag, Pfeile für Vor- und Folgewoche).
+// Antippen eines Tages zeigt diesen Tag: #/heute/2026-11-20. An vergangenen Tagen lassen sich Habits
+// und Tagesroutinen nachtragen, kommende Tage sind eine Vorschau. Der Zeitraum über der Wochenleiste
+// öffnet die Datumswahl.
+//
+// Darunter die Bereiche als Karten (Termine, Habits, Tagesroutinen, Überfällig, Aufgaben, Vorschläge, Zyklus)
+// in der Reihenfolge, die die Nutzerin gewählt hat. Sie lassen sich ausblenden (heute-layout.js).
 // Langes Drücken auf die Überschrift eines Bereichs öffnet sein Menü, unten auf der Seite steht „Ansicht anpassen“.
 
-import { html, useState, useRef } from '../../bibliothek/preact-htm.js';
+import { html, useState, useRef, useEffect } from '../../bibliothek/preact-htm.js';
 import { Icon } from '../bausteine/icon.js';
 import { Blatt, melde, waehle, oeffneBlatt } from '../bausteine/fenster.js';
 import { AufgabenGruppe } from '../bausteine/aufgabe-zeile.js';
@@ -22,13 +26,14 @@ import * as pools from '../pools.js';
 import * as termine from '../termine.js';
 import * as habits from '../habits.js';
 import * as layout from '../heute-layout.js';
+import { fortschrittAm } from '../tagesfortschritt.js';
 import { TerminBlatt } from '../bausteine/termin-blatt.js';
 import { HabitZeile } from '../bausteine/habit-teile.js';
 import { ZyklusHeute } from './zyklus.js';
-import { LevelZeile } from './garten.js';
+import { GartenKlein } from './garten.js';
 import {
   heute, istInstalliert, vorTagen, tagLesbar, tagImSatz, dauerLesbar, jetztMin, datumAusText, datumLokal,
-  plusTage, tageZwischen, tagAusfuehrlich,
+  plusTage, tageZwischen, tagAusfuehrlich, montagVon, wochentagKurz,
 } from '../hilfen.js';
 
 const TERMIN_FARBE = '#7ba6a5';
@@ -54,29 +59,134 @@ function tagTitel(tag) {
   return abstand > 0 ? `In ${abstand} Tagen` : `Vor ${-abstand} Tagen`;
 }
 
-// Kopf des Tabs: Titel und Datum (antippen öffnet die Datumswahl), dazu Pfeile zum Blättern.
-export function HeuteKopf({ teil }) {
-  const tag = tagAusRoute(teil);
+// Begrüßung nach Tageszeit: 5 bis 11 Uhr Morgen, 11 bis 18 Uhr Tag, sonst Abend.
+function begruessung(stunde = new Date().getHours()) {
+  if (stunde >= 5 && stunde < 11) return 'Guten Morgen';
+  if (stunde >= 11 && stunde < 18) return 'Guten Tag';
+  return 'Guten Abend';
+}
+
+// Zeichnet die Komponente jede Minute neu (für die Begrüßung, wenn die App lange offen bleibt).
+function useMinutentakt() {
+  const [, setTakt] = useState(0);
+  useEffect(() => {
+    const zeit = setInterval(() => setTakt((n) => n + 1), 60000);
+    return () => clearInterval(zeit);
+  }, []);
+}
+
+// ---------- Kopf: Begrüßung, Datum, Fortschritt, Garten mit Level ----------
+
+function KopfKarte({ tag }) {
+  useMinutentakt();
   const istHeute = tag === heute();
+  const f = fortschrittAm(tag);
+  const zahlText = f.gesamt ? `${f.erledigt} von ${f.gesamt} erledigt` : 'Nichts zu erledigen';
+  return html`
+    <section class="d-karte d-kopf">
+      <div class="d-gruss">
+        <h1>${istHeute ? begruessung() : tagTitel(tag)}</h1>
+        <p>${tagAusfuehrlich(tag)}</p>
+      </div>
+      <div class="d-stand">
+        <div class="d-prozent" role="group"
+          aria-label=${`Tagesfortschritt ${istHeute ? 'heute' : tagImSatz(tag)}: ${f.gesamt ? `${f.prozent} Prozent, ` : ''}${zahlText}`}>
+          <strong aria-hidden="true">${f.gesamt ? f.prozent : '–'}${f.gesamt > 0 && html`<small>%</small>`}</strong>
+          <span aria-hidden="true">${zahlText}</span>
+        </div>
+        <${GartenKlein} />
+      </div>
+    </section>
+  `;
+}
+
+// ---------- Wochenleiste ----------
+
+const FORMAT_MONAT_LANG = new Intl.DateTimeFormat('de-DE', { month: 'long' });
+const FORMAT_TAG_MONAT = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'short' });
+const FORMAT_TAG_LANG = new Intl.DateTimeFormat('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
+
+// "21. – 27. Dezember" oder "28. Dez. – 3. Jan.", mit Jahr, wenn es nicht das laufende ist.
+function wocheLesbar(montag) {
+  const sonntag = plusTage(montag, 6);
+  const a = datumAusText(montag);
+  const b = datumAusText(sonntag);
+  const text = a.getMonth() === b.getMonth()
+    ? `${a.getDate()}. – ${b.getDate()}. ${FORMAT_MONAT_LANG.format(b)}`
+    : `${FORMAT_TAG_MONAT.format(a)} – ${FORMAT_TAG_MONAT.format(b)}`;
+  return b.getFullYear() === new Date().getFullYear() ? text : `${text} ${b.getFullYear()}`;
+}
+
+// Ring um die Tageszahl: Anteil des Erledigten. Ist alles erledigt, wird er grün.
+function TagesRing({ nummer, anteil, gesamt }) {
+  const r = 14.5;
+  const umfang = 2 * Math.PI * r;
+  const voll = gesamt > 0 && anteil >= 1;
+  return html`
+    <span class=${`d-ring ${voll ? 'voll' : ''} ${gesamt ? '' : 'nichts'}`}>
+      <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
+        <circle class="d-ring-spur" cx="18" cy="18" r=${r} fill="none" stroke-width="2.6" />
+        ${anteil > 0 && html`
+          <circle class="d-ring-wert" cx="18" cy="18" r=${r} fill="none" stroke-width="2.6" stroke-linecap="round"
+            stroke-dasharray=${`${umfang * anteil} ${umfang}`} transform="rotate(-90 18 18)" />
+        `}
+      </svg>
+      <b>${nummer}</b>
+    </span>
+  `;
+}
+
+// Mo bis So der Woche des gezeigten Tages. Die Pfeile blättern nur die Leiste,
+// erst das Antippen eines Tages zeigt ihn unten. Die Komponente steht mit key=tag:
+// Wechselt der Tag, beginnt die Leiste wieder bei seiner Woche.
+function Wochenleiste({ tag }) {
+  const [versatz, setVersatz] = useState(0);
+  const tag0 = heute();
+  const montag = plusTage(montagVon(tag), versatz * 7);
+  const tage = Array.from({ length: 7 }, (_, i) => plusTage(montag, i));
+  const zeigeHeute = tag !== tag0 || montag !== montagVon(tag0);
+
+  const zuHeute = () => {
+    if (tag === tag0) setVersatz(0);
+    else geheZuTag(tag0);
+  };
   const oeffneWahl = (e) => {
     try { if (e.currentTarget.showPicker) e.currentTarget.showPicker(); } catch (fehler) { /* iOS öffnet die Wahl selbst */ }
   };
+
   return html`
-    <div class="kopf-text tag-wahl">
-      <h1>${tagTitel(tag)}</h1>
-      <p>${tagAusfuehrlich(tag)}</p>
-      <input class="tag-wahl-feld" type="date" value=${tag} aria-label="Tag wählen"
-        onClick=${oeffneWahl} onChange=${(e) => { if (e.target.value) geheZuTag(e.target.value); }} />
-    </div>
-    <div class="kopf-tage">
-      ${!istHeute && html`<button class="kopf-aktion klein" type="button" onClick=${() => geheZuTag(heute())}>Heute</button>`}
-      <button class="kopf-pfeil" type="button" aria-label="Vorheriger Tag" onClick=${() => geheZuTag(plusTage(tag, -1))}>
-        <${Icon} name="chevron-left" groesse=${24} />
-      </button>
-      <button class="kopf-pfeil" type="button" aria-label="Nächster Tag" onClick=${() => geheZuTag(plusTage(tag, 1))}>
-        <${Icon} name="chevron-right" groesse=${24} />
-      </button>
-    </div>
+    <section class="d-woche" aria-label="Woche">
+      <div class="d-woche-kopf">
+        <button class="d-pfeil" type="button" aria-label="Vorige Woche" onClick=${() => setVersatz(versatz - 1)}>
+          <${Icon} name="chevron-left" groesse=${19} />
+        </button>
+        <span class="d-woche-name tag-wahl">
+          ${wocheLesbar(montag)}
+          <input class="tag-wahl-feld" type="date" value=${tag} aria-label="Tag wählen"
+            onClick=${oeffneWahl} onChange=${(e) => { if (e.target.value) geheZuTag(e.target.value); }} />
+        </span>
+        <button class="d-pfeil" type="button" aria-label="Folgewoche" onClick=${() => setVersatz(versatz + 1)}>
+          <${Icon} name="chevron-right" groesse=${19} />
+        </button>
+        ${zeigeHeute && html`<button class="d-pille" type="button" onClick=${zuHeute}>Heute</button>`}
+      </div>
+      <div class="d-tage">
+        ${tage.map((t) => {
+          const f = fortschrittAm(t);
+          const gewaehlt = t === tag;
+          const istHeute = t === tag0;
+          const stand = f.gesamt ? `${f.erledigt} von ${f.gesamt} erledigt` : 'nichts zu erledigen';
+          return html`
+            <button key=${t} type="button" class=${`d-tag ${gewaehlt ? 'gewaehlt' : ''} ${istHeute ? 'ist-heute' : ''}`}
+              aria-pressed=${gewaehlt} aria-label=${`${FORMAT_TAG_LANG.format(datumAusText(t))}${istHeute ? ' (heute)' : ''}: ${stand}`}
+              onClick=${() => geheZuTag(t)}>
+              <span class="d-tag-name">${wochentagKurz(t)}</span>
+              <${TagesRing} nummer=${datumAusText(t).getDate()} anteil=${f.anteil} gesamt=${f.gesamt} />
+            </button>
+          `;
+        })}
+      </div>
+    </section>
   `;
 }
 
@@ -104,8 +214,7 @@ export function Heute({ teil }) {
     : kommend ? 'Für diesen Tag ist nichts geplant. Mit dem Plus legst du eine Aufgabe dafür an.' : 'An diesem Tag war nichts geplant.';
 
   const bereiche = {
-    level: () => html`<${LevelZeile} lang=${lang('level')} />`,
-    termine: () => html`<${TermineAm} tag=${tag} kopfLang=${lang('termine')} />`,
+    termine:() => html`<${TermineAm} tag=${tag} kopfLang=${lang('termine')} />`,
     habits: () => html`<${HabitsAm} tag=${tag} kommend=${kommend} kopfLang=${lang('habits')} />`,
     tagesroutinen: () => html`<${Tagesroutinen} tag=${tag} kommend=${kommend} kopfLang=${lang('tagesroutinen')} />`,
     ueberfaellig: () => (istHeute ? html`
@@ -124,6 +233,9 @@ export function Heute({ teil }) {
     <div class="seite">
       ${istHeute && !istInstalliert() && html`<${InstallHinweis} />`}
       ${istHeute && html`<${BackupKarte} status=${status} />`}
+
+      <${KopfKarte} tag=${tag} />
+      <${Wochenleiste} key=${tag} tag=${tag} />
 
       ${reihe.map((id) => html`<div class="bereich" data-bereich=${id} key=${id}>${bereiche[id]()}</div>`)}
 
@@ -249,7 +361,8 @@ function AnpassenBlatt({ tag, onSchliessen }) {
       <div class="formular">
         <p class="text-leise">
           Halte den Griff links und ziehe einen Bereich an seinen Platz. Mit dem Schalter blendest du ihn aus,
-          bis du ihn wieder einschaltest. Die Hinweise zu Backup und Installation stehen immer oben.
+          bis du ihn wieder einschaltest. Der Kopf mit Fortschritt und Garten, die Wochenleiste und die Hinweise
+          zu Backup und Installation stehen immer oben.
         </p>
         <ul class=${`gruppe anpassen-liste ${zug ? 'zieht' : ''}`} ref=${liste}>
           ${reihe.map((id, j) => {
@@ -343,7 +456,9 @@ function HabitsAm({ tag, kommend = false, kopfLang }) {
   const alle = habits.alle();
   const urlaub = habits.urlaubAm(tag);
   // Was heute nicht dran ist oder ruht, erscheint hier nicht.
+  // Habits erscheinen erst ab ihrem ersten Tag (Beginn oder früherer Eintrag, seit 10.1.0).
   const sichtbar = alle
+    .filter((habit) => habits.ersterTag(habit) <= tag)
     .map((habit) => ({ habit, lage: habits.lageAm(habit, tag) }))
     .filter(({ lage }) => lage !== 'frei' && lage !== 'ruht');
   const liste = [...sichtbar.filter((x) => x.lage === 'offen'), ...sichtbar.filter((x) => x.lage !== 'offen')];
@@ -375,7 +490,9 @@ function HabitsAm({ tag, kommend = false, kopfLang }) {
 // ---------- Tagesroutinen: täglich einzeln abhaken, ohne Streak ----------
 
 function Tagesroutinen({ tag, kommend = false, kopfLang }) {
-  const liste = tagesroutinen.alle();
+  // Nur die Tagesroutinen, die es an diesem Tag schon gab (seit 10.1.0).
+  const gibtWelche = tagesroutinen.alle().length > 0;
+  const liste = tagesroutinen.alleAm(tag);
   const erledigt = tagesroutinen.erledigteAm(tag);
   const geschafft = liste.filter((r) => erledigt.has(r.id)).length;
 
@@ -386,7 +503,7 @@ function Tagesroutinen({ tag, kommend = false, kopfLang }) {
         <span class="kopf-rechts">
           ${liste.length > 0 && html`<span>${geschafft}/${liste.length}</span>`}
           <button class="knopf-text" type="button" onClick=${() => geheZu('tagesroutinen')}>
-            ${liste.length ? 'Bearbeiten' : 'Einrichten'}
+            ${gibtWelche ? 'Bearbeiten' : 'Einrichten'}
           </button>
         </span>
       </div>
@@ -411,7 +528,11 @@ function Tagesroutinen({ tag, kommend = false, kopfLang }) {
         </ul>
       ` : html`
         <div class="gruppe">
-          <p class="leer-zeile">Feste Punkte, die du jeden Tag abhakst, zum Beispiel „Vitamine nehmen“. Ohne Streak.</p>
+          <p class="leer-zeile">
+            ${gibtWelche
+              ? 'An diesem Tag gab es noch keine Tagesroutinen.'
+              : 'Feste Punkte, die du jeden Tag abhakst, zum Beispiel „Vitamine nehmen“. Ohne Streak.'}
+          </p>
         </div>
       `}
     </section>

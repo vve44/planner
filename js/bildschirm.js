@@ -5,9 +5,10 @@
 // App dorthin schiebt, wird abgeschnitten.
 //
 // Deshalb bleibt die App in ihrem Bereich, und der Streifen darunter hat die Farbe der
-// unteren Leiste (siehe app.css). Der Sicherheitsabstand für den Home-Balken liegt damit
-// schon in diesem Streifen. Er wird hier gemessen und in app.css vom Abstand abgezogen
-// (Variable --unten-luecke), damit die Leiste nicht doppelt Platz lässt.
+// Seiten (seit 10.2.0 überall Hellgrau, vorher der unteren Leiste; siehe app.css).
+// Der Sicherheitsabstand für den Home-Balken liegt damit schon in diesem Streifen. Er wird
+// hier gemessen und in app.css vom Abstand abgezogen (Variable --unten-luecke), damit die
+// Seiten unten nicht doppelt Platz lassen.
 
 export function richteBildschirmEin() {
   // navigator.standalone gibt es nur auf iPhone und iPad.

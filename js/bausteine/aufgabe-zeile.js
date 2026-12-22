@@ -48,7 +48,7 @@ export function AufgabeZeile({ aufgabe, zeigeDatum = false, zeigeListe = true, m
           </span>
           <span class="aufgabe-meta">
             ${aufgabe.prioritaet > 0 && html`
-              <span class=${aufgabe.prioritaet === 3 ? 'warnung' : aufgabe.prioritaet === 2 ? 'gold' : ''}>
+              <span class=${aufgabe.prioritaet === 3 ? 'warnung' : aufgabe.prioritaet === 2 ? 'mittel' : ''}>
                 <${Icon} name="flag" groesse=${14} /> ${PRIORITAETEN[aufgabe.prioritaet].name}
               </span>
             `}

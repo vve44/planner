@@ -47,7 +47,7 @@ function Karte({ aufgabe, projekt, spalte }) {
         <strong>${aufgabe.titel}</strong>
         ${(aufgabe.plandatum || unter.gesamt > 0 || aufgabe.prioritaet > 1) && html`
           <span class="k-meta">
-            ${aufgabe.prioritaet > 1 && html`<span class=${aufgabe.prioritaet === 3 ? 'warnung' : 'gold'}><${Icon} name="flag" groesse=${13} /></span>`}
+            ${aufgabe.prioritaet > 1 && html`<span class=${aufgabe.prioritaet === 3 ? 'warnung' : 'mittel'}><${Icon} name="flag" groesse=${13} /></span>`}
             ${aufgabe.plandatum && html`<span class=${ueberfaellig ? 'warnung' : ''}><${Icon} name="calendar" groesse=${13} /> ${tagLesbar(aufgabe.plandatum)}</span>`}
             ${unter.gesamt > 0 && html`<span><${Icon} name="list-checks" groesse=${13} /> ${unter.erledigt}/${unter.gesamt}</span>`}
           </span>

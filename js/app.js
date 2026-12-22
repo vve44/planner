@@ -10,7 +10,7 @@ import { richteEin as richteLangDruckEin } from './bausteine/lang-druck.js';
 import { BackupDialoge } from './bausteine/backup-dialoge.js';
 import { AufgabenFenster } from './bausteine/aufgabe-blatt.js';
 import { starteOfflineBetrieb, abonniereUpdate, updateBereit, uebernimmUpdate } from './aktualisierung.js';
-import { Heute, HeuteKopf } from './ansichten/heute.js';
+import { Heute } from './ansichten/heute.js';
 import { Kalender } from './ansichten/kalender.js';
 import { Aufgaben, Liste, Merkliste } from './ansichten/aufgaben.js';
 import { Uebersicht } from './ansichten/uebersicht.js';
@@ -62,11 +62,12 @@ const SEITEN = {
   einstellungen: { titel: 'Einstellungen', ansicht: Einstellungen, tab: 'uebersicht', zurueck: 'uebersicht' },
 };
 
+// Die Tabs der Menüleiste oben (seit 10.1.0 nur Text, wie in der Vorlage).
 const TABS = [
-  { route: 'heute', name: 'Heute', icon: 'sun' },
-  { route: 'kalender', name: 'Kalender', icon: 'calendar-days' },
-  { route: 'aufgaben', name: 'Aufgaben', icon: 'list-checks' },
-  { route: 'uebersicht', name: 'Übersicht', icon: 'layout-grid' },
+  { route: 'heute', name: 'Heute' },
+  { route: 'kalender', name: 'Kalender' },
+  { route: 'aufgaben', name: 'Aufgaben' },
+  { route: 'uebersicht', name: 'Übersicht' },
 ];
 
 // Der Hauptbereich, der zuletzt offen war.
@@ -122,6 +123,10 @@ function App() {
     }
   }
 
+  // Der Tab „Heute“ hat seit 10.0.0 den Dashboard-Look: hellgrau mit weißen Karten. Begrüßung und Datum
+  // stehen dort in der ersten Karte, deshalb hat er keine Titelzeile.
+  const dashboard = route.name === 'heute';
+
   // Beim Seitenwechsel nach oben springen.
   useEffect(() => {
     if (inhalt.current) inhalt.current.scrollTop = 0;
@@ -132,22 +137,31 @@ function App() {
   const Ansicht = seite.ansicht;
 
   return html`
+    <div class="status-band" aria-hidden="true"></div>
     <header class="kopf">
-      <div class="kopf-zeile">
-        ${zurueck && html`
-          <button class="kopf-zurueck" type="button" aria-label="Zurück" onClick=${() => geheZu(zurueck)}>
-            <${Icon} name="chevron-left" groesse=${26} />
+      <nav class="menue" aria-label="Bereiche">
+        ${TABS.map((t) => html`
+          <button type="button" key=${t.route} class=${`menue-pille ${tab === t.route ? 'aktiv' : ''}`}
+            aria-current=${tab === t.route ? 'page' : null} onClick=${() => geheZu(t.route)}>
+            ${t.name}
           </button>
-        `}
-        ${route.name === 'heute' ? html`<${HeuteKopf} teil=${route.teil} />` : html`
+        `)}
+      </nav>
+      ${!dashboard && html`
+        <div class="kopf-zeile">
+          ${zurueck && html`
+            <button class="kopf-zurueck" type="button" aria-label="Zurück" onClick=${() => geheZu(zurueck)}>
+              <${Icon} name="chevron-left" groesse=${21} />
+            </button>
+          `}
           <div class="kopf-text">
             <h1>${titel}</h1>
           </div>
-        `}
-      </div>
+        </div>
+      `}
     </header>
 
-    <main class=${`inhalt ${fest ? 'fest' : ''}`} ref=${inhalt}>
+    <main class=${`inhalt ${fest ? 'fest' : ''} ${dashboard ? 'dashboard' : ''}`} ref=${inhalt}>
       ${updateBereit() && html`
         <div class="update-band">
           <span>Eine neue Version liegt bereit.</span>
@@ -156,16 +170,6 @@ function App() {
       `}
       <${Ansicht} teil=${route.teil} />
     </main>
-
-    <nav class="leiste-unten" aria-label="Bereiche">
-      ${TABS.map((t) => html`
-        <button type="button" class=${`tab ${tab === t.route ? 'aktiv' : ''}`}
-          aria-current=${tab === t.route ? 'page' : null} onClick=${() => geheZu(t.route)}>
-          <${Icon} name=${t.icon} groesse=${23} />
-          <span>${t.name}</span>
-        </button>
-      `)}
-    </nav>
 
     <${AufgabenFenster} />
     <${BackupDialoge} />

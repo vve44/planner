@@ -4,7 +4,10 @@
 //   reihenfolge – Liste der Bereiche von oben nach unten
 //   aus         – Bereiche, die ausgeblendet sind, bis die Nutzerin sie wieder zeigt
 //   ausAm       – je Tag die Bereiche, die nur an diesem Tag ausgeblendet sind
-// Die Hinweise zu Installation und Backup stehen immer ganz oben und gehören nicht dazu.
+// Die Hinweise zu Installation und Backup, der Kopf (Begrüßung, Fortschritt, Garten mit Level)
+// und die Wochenleiste stehen immer oben und gehören nicht dazu.
+// Bis 9.2.0 war das Level ein eigener Bereich ('level'). Seit 10.0.0 steht es im Kopf unter dem Garten,
+// ein gespeichertes 'level' in der Reihenfolge wird übergangen.
 
 import * as store from './store.js';
 import { heute, plusTage } from './hilfen.js';
@@ -12,7 +15,6 @@ import { heute, plusTage } from './hilfen.js';
 const EINSTELLUNG = 'heute.layout';
 
 export const BEREICHE = [
-  { id: 'level', name: 'Level', icon: 'sprout' },
   { id: 'termine', name: 'Termine', icon: 'calendar' },
   { id: 'habits', name: 'Habits', icon: 'flame' },
   { id: 'tagesroutinen', name: 'Tagesroutinen', icon: 'sunrise' },
@@ -58,7 +60,10 @@ export function reihenfolge() {
 
 export function istStandard() {
   const r = roh();
-  return reihenfolge().join() === STANDARD.join() && !(r.aus || []).length && !Object.keys(r.ausAm || {}).length;
+  const bekannt = (ids) => (ids || []).filter((id) => STANDARD.includes(id));
+  return reihenfolge().join() === STANDARD.join()
+    && !bekannt(r.aus).length
+    && !Object.values(r.ausAm || {}).some((ids) => bekannt(ids).length);
 }
 
 // 'dauerhaft', 'tag' oder null

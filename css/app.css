@@ -1,9 +1,12 @@
 /* ==========================================================================
    Planner – Gestaltung
-   Hell, ruhig, viel Luft. Die Menüführung nutzt warme Sand- und Brauntöne
-   (#f3eee9, #e0cfc3, #c3a995, #a07e69, #715546, #3e2b23), Gold nur für
-   Erledigtes und aktive Zustände. Die grün-blaue Palette bleibt dem Kalender
-   vorbehalten. Schriften liegen lokal im Ordner fonts.
+   Dashboard-Look (seit 10.2.0 in der ganzen App): hellgrauer Grund, weiße Karten
+   und Listen mit runden Ecken und weichem Schatten, Schwarz für Text, Hauptknöpfe
+   und Ausgewähltes (Pillen), Grün für Erledigtes, Streaks und Fortschritt,
+   Pastellrot für Überfälliges, Warnungen und Löschen, Pastell-Orange für
+   Priorität „mittel“ und „dran“. Im Kalender bleiben Termine und Aufgaben-Blöcke
+   in den Grün-Blau-Tönen bzw. ihrer Kategoriefarbe. Schriften liegen lokal im
+   Ordner fonts. Bis 10.1.0 galten Sand- und Brauntöne mit Gold.
    ========================================================================== */
 
 /* Vier Schriften zur Auswahl (Einstellungen). Alle liegen lokal im Ordner fonts. */
@@ -15,28 +18,33 @@
 /* ---------- Farben und Maße ---------- */
 
 :root {
-  --grund: #f3eee9;      /* Hintergrund */
-  --flaeche: #fffdfb;    /* Karten, Listen, Felder */
-  --zart: #ece2d9;       /* ruhige Füllfläche */
-  --zart-2: #e0cfc3;
-  --zart-3: #c3a995;
-  --mittel: #a07e69;
-  --akzent: #715546;     /* Leitfarbe */
-  --akzent-tief: #5a4337;
-  --tinte: #3e2b23;      /* Text */
-  --tinte-leise: #7d6252; /* Nebentext */
-  --tinte-blass: #b7a294; /* Erledigtes, Platzhalter */
-  --linie: #e8ddd3;
-  --gold: #b8975a;         /* Highlights */
-  --gold-zart: #f1e6cf;
-  --gefahr: #a8554c;
-  --gefahr-zart: #f6e9e6;
+  --grund: #edeef0;      /* Hintergrund (Hellgrau) */
+  --flaeche: #ffffff;    /* Karten, Listen, Felder */
+  --zart: #f2f2f4;       /* ruhige Füllfläche auf Weiß */
+  --zart-2: #e3e4e8;     /* Spuren von Balken und Ringen, Schalter aus */
+  --zart-3: #c9cacf;
+  --mittel: #9c9da3;     /* Icons und Markierungen */
+  --akzent: #1c1c1e;     /* Leitfarbe: Schwarz für Hauptknöpfe und Ausgewähltes */
+  --akzent-tief: #000000;
+  --tinte: #1c1c1e;      /* Text */
+  --tinte-leise: #6e6e73; /* Nebentext */
+  --tinte-blass: #a9a9ae; /* Erledigtes, Platzhalter */
+  --linie: #e7e8eb;
+  --gold: #82a886;       /* Name aus der Zeit vor 10.2.0: Grün für Erledigtes, Streaks, Fortschritt */
+  --gold-zart: #e6f0e5;
+  --gefahr: #c0675b;     /* Pastellrot */
+  --gefahr-zart: #f8e9e6;
+  --orange: #cc8a3f;     /* Priorität „mittel“, „dran“ */
+  --orange-zart: #faf0e1;
+  --leise-flaeche: rgba(28, 28, 30, 0.06); /* Nebenknöpfe und Umschalter auf Grau wie auf Weiß */
+  --schatten: 0 1px 2px rgba(20, 20, 28, 0.04), 0 6px 20px rgba(20, 20, 28, 0.06);
+  --schatten-klein: 0 1px 2px rgba(20, 20, 28, 0.05), 0 2px 8px rgba(20, 20, 28, 0.05);
 
   --ersatz: system-ui, -apple-system, 'Segoe UI', sans-serif;
   --schrift: 'Outfit', var(--ersatz);
   --rand: 18px;
-  --rund: 16px;
-  --rund-klein: 12px;
+  --rund: 20px;
+  --rund-klein: 14px;
   --oben-sicher: env(safe-area-inset-top, 0px);
   /* Auf dem iPhone endet die App vom Home-Bildschirm aus ein Stück über dem unteren
      Bildschirmrand (siehe js/bildschirm.js). Dieses Stück wird vom Sicherheitsabstand abgezogen. */
@@ -51,15 +59,21 @@ html[data-schrift='montserrat'] { --schrift: 'Montserrat', var(--ersatz); }
 
 *, *::before, *::after { box-sizing: border-box; }
 
-html { height: 100%; background: var(--flaeche); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* Grund der Seite. Vom Home-Bildschirm aus zeichnet das iPhone die App nicht bis ganz nach
+   unten, der Streifen darunter zeigt diesen Hintergrund. Er hat deshalb die Farbe der Seiten,
+   so entsteht unten keine Kante. Dieselbe Farbe liegt hinter Menü- und Titelzeile.
+   (10.1.0 hatte je Seite eine eigene Farbe, seit 10.2.0 ist sie überall gleich.) */
+html {
+  height: 100%;
+  background: var(--grund);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
 
-/* Der Hintergrund hinter der App hat die Farbe der unteren Leiste. Vom Home-Bildschirm aus
-   zeichnet das iPhone die App nicht bis ganz nach unten, der Rest zeigt diesen Hintergrund
-   und wirkt so wie ein Teil der Leiste. */
 body {
   height: 100%;
   margin: 0;
-  background: var(--flaeche);
+  background: var(--grund);
   color: var(--tinte);
   font-family: var(--schrift);
   font-size: 16.5px;
@@ -79,7 +93,7 @@ button { background: none; border: 0; padding: 0; cursor: pointer; touch-action:
 button:disabled { cursor: default; }
 strong { font-weight: 500; }
 
-:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
 
 .icon { flex: none; display: block; }
 .versteckt { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
@@ -99,88 +113,80 @@ strong { font-weight: 500; }
 
 .start-hinweis { margin: auto; padding: 32px; text-align: center; color: var(--tinte-leise); }
 
-/* Kopfleiste */
+/* Schwarzes Band unter der Uhrzeit (seit 10.1.0). Die Uhrzeit von iOS ist in der App weiß
+   (black-translucent) und braucht einen dunklen Grund. Schwarz geht neben der Kamera-Aussparung
+   in den Rand über. Auf Geräten ohne Statusleiste (Computer) hat das Band die Höhe 0. */
+.status-band { flex: none; height: var(--oben-sicher); background: #000; }
+
+/* Kopf: Menüleiste und Titelzeile im Dashboard-Look (seit 10.1.0), auf dem Grund der Seite.
+   Die Farben sind fest, sie hängen nicht von der Farbwelt der Seite ab. */
 .kopf {
   flex: none;
-  /* Der Titel sitzt etwas tiefer: Direkt unter der Statusleiste legt iOS einen
-     weichen Farbverlauf über den Inhalt. */
-  padding: calc(var(--oben-sicher) + 24px) var(--rand) 10px;
-  background: var(--akzent);
-  color: #fff;
+  padding: 10px 14px 0;
+  background: var(--grund);
+  color: #1c1c1e;
 }
-.kopf-zeile { display: flex; align-items: center; gap: 4px; min-height: 40px; }
+
+/* Menüleiste: weiße Leiste mit vier Pillen, der aktive Tab ist schwarz */
+.menue {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(20, 20, 28, 0.04), 0 6px 20px rgba(20, 20, 28, 0.06);
+}
+.menue-pille {
+  min-width: 0;
+  min-height: 38px;
+  padding: 0 4px;
+  border-radius: 999px;
+  color: #6e6e73;
+  font-size: 14.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.menue-pille:active { background: #f2f2f4; }
+.menue-pille.aktiv { background: #1c1c1e; color: #ffffff; }
+
+/* Titelzeile (nicht im Tab „Heute“): runder Zurück-Knopf und Titel */
+.kopf-zeile { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 4px 2px; }
 .kopf-zurueck {
-  width: 44px;
-  height: 44px;
-  margin-left: -12px;
+  flex: none;
+  width: 36px;
+  height: 36px;
   display: grid;
   place-items: center;
   border-radius: 50%;
-  color: #fff;
+  background: #ffffff;
+  color: #1c1c1e;
+  box-shadow: 0 1px 2px rgba(20, 20, 28, 0.04), 0 6px 20px rgba(20, 20, 28, 0.06);
 }
+.kopf-zurueck:active { background: #f2f2f4; }
 .kopf-text { flex: 1; min-width: 0; }
 .kopf-text h1 {
-  font-size: 27px;
-  font-weight: 400;
-  line-height: 1.15;
-  letter-spacing: 0.005em;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.kopf-text p { margin-top: 1px; font-size: 14.5px; color: rgba(255, 255, 255, 0.78); }
-.kopf-aktion {
-  flex: none;
-  min-height: 40px;
-  padding: 0 14px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.45);
-  color: #fff;
-  font-size: 15px;
 }
 
 /* Inhalt */
 /* Seiten scrollen nur senkrecht. Was seitlich scrollt (Kalender, Board), hat einen eigenen Bereich. */
 .inhalt { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
 .seite {
-  padding: 20px var(--rand) 36px;
+  padding: 16px var(--rand) calc(var(--unten-sicher) + 36px);
   display: flex;
   flex-direction: column;
   gap: 22px;
   min-height: 100%;
-}
-
-/* Untere Leiste */
-.leiste-unten {
-  flex: none;
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  padding: 0 6px calc(var(--unten-sicher) + 6px);
-  background: var(--flaeche);
-  border-top: 1px solid var(--linie);
-}
-.tab {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  padding: 11px 2px 4px;
-  color: var(--tinte-blass);
-  font-size: 12px;
-}
-.tab.aktiv { color: var(--akzent); }
-.tab.aktiv span { font-weight: 500; }
-.tab.aktiv::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 50%;
-  width: 22px;
-  height: 3px;
-  margin-left: -11px;
-  border-radius: 0 0 3px 3px;
-  background: var(--gold);
 }
 
 /* Band für neue Versionen */
@@ -227,8 +233,8 @@ strong { font-weight: 500; }
 
 .karte {
   background: var(--flaeche);
-  border: 1px solid var(--linie);
   border-radius: var(--rund);
+  box-shadow: var(--schatten);
   padding: 16px;
 }
 .hinweis-karte { display: flex; gap: 14px; align-items: flex-start; }
@@ -243,11 +249,11 @@ strong { font-weight: 500; }
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: var(--zart);
-  color: var(--akzent);
+  background: #e6eef6; /* Pastellblau */
+  color: #5f84a8;
 }
-.hinweis-karte.faellig { border-color: var(--gold); }
-.hinweis-karte.faellig .karte-icon { background: var(--gold-zart); color: var(--gold); }
+.hinweis-karte.faellig { box-shadow: var(--schatten), inset 0 0 0 1.5px #b9d3b9; }
+.hinweis-karte.faellig .karte-icon { background: var(--gold-zart); color: #5f8a63; }
 
 /* ---------- Knöpfe ---------- */
 
@@ -258,17 +264,17 @@ strong { font-weight: 500; }
   gap: 8px;
   min-height: 48px;
   padding: 10px 20px;
-  border-radius: 14px;
+  border-radius: 999px;
   background: var(--akzent);
   color: #fff;
-  font-weight: 450;
+  font-weight: 500;
   transition: background-color 0.15s ease;
 }
 .knopf:active { background: var(--akzent-tief); }
 .knopf:disabled { opacity: 0.5; }
 .knopf.breit { width: 100%; }
-.knopf.leise { background: var(--flaeche); color: var(--akzent); border: 1px solid var(--linie); }
-.knopf.leise:active { background: var(--zart); }
+.knopf.leise { background: var(--leise-flaeche); color: var(--tinte); }
+.knopf.leise:active { background: rgba(28, 28, 30, 0.12); }
 .knopf.gefahr { background: var(--gefahr); color: #fff; }
 .knopf.gefahr-text { color: var(--gefahr); }
 .knopf-stapel { display: flex; flex-direction: column; gap: 10px; }
@@ -286,7 +292,7 @@ strong { font-weight: 500; }
   border-radius: 50%;
   color: var(--tinte-leise);
 }
-.knopf-rund:active { background: var(--zart); }
+.knopf-rund:active { background: var(--leise-flaeche); }
 .knopf-rund:disabled { opacity: 0.3; }
 
 /* Runder Plus-Knopf unten rechts */
@@ -302,7 +308,7 @@ strong { font-weight: 500; }
   border-radius: 50%;
   background: var(--akzent);
   color: #fff;
-  box-shadow: 0 8px 22px rgba(62, 43, 35, 0.26);
+  box-shadow: 0 8px 22px rgba(20, 20, 28, 0.24);
 }
 .knopf-plus:active { background: var(--akzent-tief); }
 
@@ -313,11 +319,12 @@ strong { font-weight: 500; }
   grid-auto-columns: 1fr;
   gap: 3px;
   padding: 3px;
-  border-radius: 13px;
-  background: var(--zart);
+  border-radius: 999px;
+  background: var(--leise-flaeche);
 }
-.wahl button { min-height: 40px; border-radius: 10px; font-size: 15px; color: var(--tinte-leise); }
-.wahl button.aktiv { background: var(--flaeche); color: var(--tinte); font-weight: 500; box-shadow: 0 1px 3px rgba(62, 43, 35, 0.12); }
+.wahl button { min-height: 40px; border-radius: 999px; font-size: 15px; font-weight: 500; color: var(--tinte-leise); }
+/* Ausgewählt: schwarze Pille */
+.wahl button.aktiv { background: var(--akzent); color: #fff; }
 
 /* Kleine runde Auswahlknöpfe */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -328,8 +335,9 @@ strong { font-weight: 500; }
   align-items: center;
   gap: 6px;
   border-radius: 999px;
-  border: 1px solid var(--linie);
+  border: 0;
   background: var(--flaeche);
+  box-shadow: var(--schatten-klein);
   font-size: 15px;
 }
 .chip.aktiv { background: var(--akzent); border-color: var(--akzent); color: #fff; }
@@ -357,7 +365,7 @@ strong { font-weight: 500; }
   height: 26px;
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 1px 3px rgba(62, 43, 35, 0.25);
+  box-shadow: 0 1px 3px rgba(20, 20, 28, 0.25);
   transition: transform 0.15s ease;
 }
 .schalter[aria-checked='true'] { background: var(--akzent); }
@@ -367,8 +375,8 @@ strong { font-weight: 500; }
 
 .gruppe {
   background: var(--flaeche);
-  border: 1px solid var(--linie);
   border-radius: var(--rund);
+  box-shadow: var(--schatten);
   overflow: hidden;
 }
 .gruppe > li + li, .gruppe > .zeile + .zeile { border-top: 1px solid var(--linie); }
@@ -388,7 +396,8 @@ strong { font-weight: 500; }
   display: grid;
   place-items: center;
   border-radius: 50%;
-  border: 1.5px solid var(--mittel);
+  border: 1.5px solid #d5d6db; /* leer: hellgrau */
+  background: #f5f5f7;
   color: #fff;
   transition: background-color 0.12s ease, border-color 0.12s ease;
 }
@@ -406,18 +415,20 @@ strong { font-weight: 500; }
   text-align: left;
 }
 .aufgabe-titel { display: flex; align-items: center; gap: 7px; font-size: 16.5px; font-weight: 400; line-height: 1.3; overflow-wrap: anywhere; }
-.aufgabe-titel .icon { color: var(--akzent); }
+.aufgabe-titel .icon { color: var(--tinte-leise); }
 .aufgabe-meta { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 13.5px; color: var(--tinte-leise); }
 .aufgabe-meta > span { display: inline-flex; align-items: center; gap: 4px; }
 .aufgabe-meta .warnung { color: var(--gefahr); }
 .aufgabe-meta .gold { color: var(--gold); }
+.aufgabe-meta .mittel { color: var(--orange); }
 .farb-tupfer { flex: none; width: 9px; height: 9px; border-radius: 50%; }
 
 .aufgabe.erledigt .aufgabe-titel { color: var(--tinte-blass); text-decoration: line-through; text-decoration-color: var(--zart-3); }
 .aufgabe.erledigt .aufgabe-titel .icon,
 .aufgabe.erledigt .aufgabe-meta,
 .aufgabe.erledigt .aufgabe-meta .warnung,
-.aufgabe.erledigt .aufgabe-meta .gold { color: var(--tinte-blass); }
+.aufgabe.erledigt .aufgabe-meta .gold,
+.aufgabe.erledigt .aufgabe-meta .mittel { color: var(--tinte-blass); }
 
 .aufgabe-neben { flex: none; display: flex; align-items: center; min-height: 46px; }
 .aufgabe-neben button {
@@ -432,7 +443,7 @@ strong { font-weight: 500; }
   font-size: 13.5px;
   color: var(--tinte-leise);
 }
-.aufgabe-neben button:active { background: var(--zart); }
+.aufgabe-neben button:active { background: var(--leise-flaeche); }
 
 .unterliste { padding: 0 8px 8px 44px; }
 .unterliste li { display: flex; align-items: center; }
@@ -469,7 +480,7 @@ strong { font-weight: 500; }
   place-items: center;
   border-radius: 11px;
   background: var(--zart);
-  color: var(--akzent);
+  color: var(--tinte);
 }
 .farb-marke {
   flex: none;
@@ -506,8 +517,9 @@ strong { font-weight: 500; }
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: var(--zart);
-  color: var(--akzent);
+  background: var(--flaeche);
+  box-shadow: var(--schatten-klein);
+  color: var(--tinte);
   margin-bottom: 4px;
 }
 .leer .knopf { margin-top: 8px; }
@@ -548,8 +560,8 @@ strong { font-weight: 500; }
   gap: 2px;
   text-align: left;
   background: var(--flaeche);
-  border: 1px solid var(--linie);
   border-radius: var(--rund);
+  box-shadow: var(--schatten);
 }
 button.kachel:active { background: var(--zart); }
 .kachel strong { font-size: 16.5px; font-weight: 500; margin-top: auto; }
@@ -560,11 +572,11 @@ button.kachel:active { background: var(--zart); }
   place-items: center;
   border-radius: 12px;
   background: var(--zart);
-  color: var(--akzent);
+  color: var(--tinte);
   margin-bottom: 10px;
 }
 .kachel-zusatz { font-size: 13.5px; color: var(--tinte-leise); }
-.kachel.spaeter { background: transparent; }
+.kachel.spaeter { background: transparent; box-shadow: none; }
 .kachel.spaeter strong { color: var(--tinte-blass); font-weight: 400; }
 .kachel.spaeter .kachel-icon { background: transparent; border: 1px solid var(--linie); color: var(--tinte-blass); }
 .kachel.spaeter .kachel-zusatz { color: var(--tinte-blass); }
@@ -580,7 +592,7 @@ button.kachel:active { background: var(--zart); }
   width: 100%;
   min-height: 50px;
   padding: 10px 14px;
-  border: 1px solid var(--linie);
+  border: 1px solid #e3e4e8;
   border-radius: var(--rund-klein);
   background: var(--flaeche);
   font-size: 17px; /* ab 16px zoomt das iPhone beim Antippen nicht */
@@ -588,12 +600,12 @@ button.kachel:active { background: var(--zart); }
   -webkit-appearance: none;
 }
 .feld::placeholder { color: var(--tinte-blass); }
-.feld:focus { outline: none; border-color: var(--akzent); box-shadow: 0 0 0 3px rgba(160, 126, 105, 0.28); }
+.feld:focus { outline: none; border-color: var(--akzent); box-shadow: 0 0 0 3px rgba(28, 28, 30, 0.12); }
 .feld.gross { font-size: 20px; min-height: 56px; }
 textarea.feld { min-height: 96px; resize: vertical; line-height: 1.4; }
 select.feld {
   padding-right: 40px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%237d6252' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%236e6e73' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 12px center;
 }
@@ -636,22 +648,23 @@ input[type='date'].feld::-webkit-date-and-time-value { text-align: left; }
   align-items: flex-start;
   padding: 14px;
   border-radius: var(--rund-klein);
-  background: var(--zart);
+  background: var(--flaeche);
+  box-shadow: var(--schatten-klein);
   font-size: 15px;
 }
-.hinweis .icon { margin-top: 1px; color: var(--akzent); }
-.hinweis.wichtig { background: var(--gold-zart); }
-.hinweis.wichtig .icon { color: #8f7136; }
+.hinweis .icon { margin-top: 1px; color: #5f84a8; }
+.hinweis.wichtig { background: var(--orange-zart); box-shadow: none; }
+.hinweis.wichtig .icon { color: #b0742f; }
 
 .datei-karte {
   display: flex;
   align-items: center;
   gap: 14px;
   padding: 14px;
-  border: 1px solid var(--linie);
   border-radius: var(--rund-klein);
   background: var(--flaeche);
-  color: var(--akzent);
+  box-shadow: var(--schatten-klein);
+  color: var(--tinte);
 }
 .datei-karte div { min-width: 0; display: flex; flex-direction: column; color: var(--tinte); }
 .datei-karte strong { overflow-wrap: anywhere; }
@@ -667,8 +680,8 @@ input[type='date'].feld::-webkit-date-and-time-value { text-align: left; }
 .vorschau-liste li + li, .werte > div + div { border-top: 1px solid var(--linie); }
 .vorschau-liste, .werte {
   background: var(--flaeche);
-  border: 1px solid var(--linie);
   border-radius: var(--rund);
+  box-shadow: var(--schatten);
 }
 .werte dt { flex: none; color: var(--tinte-leise); font-size: 15px; }
 .werte dd { text-align: right; font-size: 15px; }
@@ -680,7 +693,7 @@ input[type='date'].feld::-webkit-date-and-time-value { text-align: left; }
   inset: 0;
   z-index: 20;
   display: flex;
-  background: rgba(62, 43, 35, 0.42);
+  background: rgba(20, 20, 28, 0.38);
 }
 .blatt-hintergrund { align-items: flex-end; }
 .blatt {
@@ -689,9 +702,9 @@ input[type='date'].feld::-webkit-date-and-time-value { text-align: left; }
   display: flex;
   flex-direction: column;
   background: var(--grund);
-  border-radius: 22px 22px 0 0;
+  border-radius: 24px 24px 0 0;
 }
-.blatt-griff { flex: none; width: 38px; height: 4px; margin: 8px auto 0; border-radius: 2px; background: var(--zart-2); }
+.blatt-griff { flex: none; width: 38px; height: 4px; margin: 8px auto 0; border-radius: 2px; background: var(--zart-3); }
 .blatt-kopf {
   flex: none;
   display: flex;
@@ -700,7 +713,7 @@ input[type='date'].feld::-webkit-date-and-time-value { text-align: left; }
   gap: 12px;
   padding: 6px 8px 4px var(--rand);
 }
-.blatt-kopf h2 { font-size: 20px; font-weight: 500; }
+.blatt-kopf h2 { font-size: 20px; font-weight: 600; }
 /* Der einzige Scrollbereich im Fenster. Darin gibt es keine weiteren Scrollbereiche. */
 .blatt-inhalt {
   flex: 1;
@@ -728,18 +741,19 @@ input[type='date'].feld::-webkit-date-and-time-value { text-align: left; }
   flex-direction: column;
   gap: 8px;
   background: var(--flaeche);
-  border-radius: 20px;
+  border-radius: 24px;
+  box-shadow: 0 12px 40px rgba(20, 20, 28, 0.18);
 }
-.frage h2 { font-size: 19px; font-weight: 500; }
+.frage h2 { font-size: 19px; font-weight: 600; }
 .frage p { color: var(--tinte-leise); font-size: 15.5px; }
 .frage-knoepfe { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
 
-/* Kurze Meldung über der unteren Leiste */
+/* Kurze Meldung am unteren Rand (bis 10.0.0 über der unteren Leiste) */
 .meldung {
   position: absolute;
   left: 14px;
   right: 14px;
-  bottom: calc(var(--unten-sicher) + 78px);
+  bottom: calc(var(--unten-sicher) + 18px);
   z-index: 15; /* liegt unter geöffneten Fenstern */
   display: flex;
   align-items: center;
@@ -750,9 +764,9 @@ input[type='date'].feld::-webkit-date-and-time-value { text-align: left; }
   background: var(--tinte);
   color: #fff;
   font-size: 15px;
-  box-shadow: 0 8px 24px rgba(62, 43, 35, 0.28);
+  box-shadow: 0 8px 24px rgba(20, 20, 28, 0.28);
 }
-.meldung button { flex: none; color: #e6d3a8; font-weight: 500; min-height: 32px; }
+.meldung button { flex: none; color: #a9cdac; font-weight: 500; min-height: 32px; }
 
 /* ---------- Bewegung: nur als Antwort auf eine Handlung ---------- */
 
@@ -767,7 +781,7 @@ input[type='date'].feld::-webkit-date-and-time-value { text-align: left; }
 /* ---------- Breite Bildschirme (zum Beispiel am Computer) ---------- */
 
 @media (min-width: 600px) {
-  #app { box-shadow: 0 0 60px rgba(62, 43, 35, 0.16); }
+  #app { box-shadow: 0 0 60px rgba(20, 20, 28, 0.12); }
 }
 
 /* ---------- Ergänzungen ab Etappe 3 ---------- */
@@ -781,7 +795,7 @@ input[type='date'].feld::-webkit-date-and-time-value { text-align: left; }
   height: 44px;
   display: grid;
   place-items: center;
-  border-radius: 12px;
+  border-radius: 50%;
   background: var(--akzent);
   color: #fff;
 }
@@ -796,18 +810,17 @@ input[type='date'].feld::-webkit-date-and-time-value { text-align: left; }
   margin-right: 8px;
   padding: 0 12px;
   border-radius: 999px;
-  border: 1px solid var(--zart-2);
-  background: var(--flaeche);
+  background: var(--leise-flaeche);
   font-size: 14px;
-  font-weight: 450;
-  color: var(--akzent);
+  font-weight: 500;
+  color: var(--tinte);
 }
-.zeilen-knopf:active { background: var(--zart); }
+.zeilen-knopf:active { background: rgba(28, 28, 30, 0.12); }
 
 /* Tagesroutinen: kompakte Zeilen */
 .routine-zeile { display: flex; align-items: center; padding: 0 12px 0 4px; min-height: 48px; }
 .routine-zeile .routine-name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; font-size: 16.5px; overflow-wrap: anywhere; }
-.routine-zeile .routine-name .icon { color: var(--mittel); }
+.routine-zeile .routine-name .icon { color: var(--tinte-leise); }
 .routine-zeile.erledigt .routine-name { color: var(--tinte-blass); text-decoration: line-through; text-decoration-color: var(--zart-3); }
 .routine-zeile.erledigt .routine-name .icon { color: var(--tinte-blass); }
 .abschnitt-kopf .knopf-text { min-height: 32px; font-size: 14.5px; }
@@ -823,34 +836,29 @@ input[type='date'].feld::-webkit-date-and-time-value { text-align: left; }
   padding: 12px 14px;
   text-align: left;
   background: var(--flaeche);
-  border: 1px solid var(--linie);
   border-radius: var(--rund-klein);
+  box-shadow: var(--schatten-klein);
 }
-.schrift-karte.aktiv { border-color: var(--akzent); box-shadow: 0 0 0 1px var(--akzent); }
+.schrift-karte.aktiv { box-shadow: 0 0 0 2px var(--akzent); }
 .schrift-probe { font-size: 21px; line-height: 1.2; }
 .schrift-name { font-size: 13.5px; color: var(--tinte-leise); }
 
 /* ==========================================================================
    Kalender (ab Etappe 4)
-   Hier gilt die grün-blaue Farbwelt: #f3f0eb, #e1ece8, #c7dcd4, #a9c9c3,
-   #7ba6a5, #4c6f72. Die Variablen werden nur innerhalb des Kalenders umgestellt.
+   Seit 10.2.0 Flächen und Bedienelemente wie überall (Hellgrau, Weiß, Schwarz).
+   Grün-Blau (#e1ece8, #c7dcd4, #a9c9c3, #7ba6a5, #4c6f72) bleibt für Termine
+   und Aufgaben-Blöcke: Variablen --block-* innerhalb des Kalenders. Termine
+   ohne Kategorie in #7ba6a5, mit Kategorie in deren Farbe (kalender-raster.js).
    ========================================================================== */
 
 .inhalt.fest { overflow: hidden; }
 
 .kalender {
-  --grund: #f3f0eb;
-  --flaeche: #ffffff;
-  --zart: #e1ece8;
-  --zart-2: #c7dcd4;
-  --zart-3: #a9c9c3;
-  --mittel: #7ba6a5;
-  --akzent: #4c6f72;
-  --akzent-tief: #3d5c5f;
-  --tinte: #22383a;
-  --tinte-leise: #5d7577;
-  --tinte-blass: #9db0af;
-  --linie: #dbe5e1;
+  --block-zart: #e1ece8;    /* erledigte Aufgaben-Blöcke */
+  --block-jade: #a9c9c3;    /* Aufgaben-Blöcke, frühe Einträge */
+  --block-salbei: #7ba6a5;  /* Rand von Terminen ohne Kategorie, Aufgaben ohne Zeit */
+  --block-petrol: #4c6f72;  /* Haken in Blöcken, Ziehen */
+  --block-tinte: #22383a;   /* Schrift auf Blöcken */
   --stunde: 56px;
   height: 100%;
   display: flex;
@@ -858,11 +866,6 @@ input[type='date'].feld::-webkit-date-and-time-value { text-align: left; }
   background: var(--grund);
   color: var(--tinte);
 }
-.kalender .feld:focus { box-shadow: 0 0 0 3px rgba(123, 166, 165, 0.28); }
-.kalender select.feld {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%235d7577' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-}
-.kalender .blatt-hintergrund { background: rgba(34, 56, 58, 0.42); }
 
 .kal-kopf { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 12px var(--rand) 10px; }
 .kal-nav { display: flex; align-items: center; gap: 2px; margin: 0 -8px; }
@@ -872,15 +875,16 @@ input[type='date'].feld::-webkit-date-and-time-value { text-align: left; }
   min-height: 34px;
   padding: 0 12px;
   border-radius: 999px;
-  border: 1px solid var(--zart-2);
   background: var(--flaeche);
+  box-shadow: var(--schatten-klein);
   font-size: 14px;
-  color: var(--akzent);
+  font-weight: 500;
+  color: var(--tinte);
 }
 .kal-plus {
   position: absolute;
   right: 18px;
-  bottom: calc(var(--unten-sicher) + 82px);
+  bottom: calc(var(--unten-sicher) + 20px);
   z-index: 6;
   width: 58px;
   height: 58px;
@@ -889,7 +893,7 @@ input[type='date'].feld::-webkit-date-and-time-value { text-align: left; }
   border-radius: 50%;
   background: var(--akzent);
   color: #fff;
-  box-shadow: 0 8px 22px rgba(34, 56, 58, 0.26);
+  box-shadow: 0 8px 22px rgba(20, 20, 28, 0.24);
 }
 .kal-plus:active { background: var(--akzent-tief); }
 
@@ -959,15 +963,15 @@ input[type='date'].feld::-webkit-date-and-time-value { text-align: left; }
   white-space: nowrap;
   color: var(--tinte);
 }
-.ganztag-chip { border-left: 3px solid var(--mittel); }
+.ganztag-chip { border-left: 3px solid var(--block-salbei); }
 .ohne-chip {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  border: 1px dashed var(--mittel);
+  border: 1px dashed var(--block-salbei);
   background: var(--flaeche);
 }
-.ohne-chip .icon { color: var(--mittel); margin-left: -3px; }
+.ohne-chip .icon { color: var(--block-salbei); margin-left: -3px; }
 .ohne-chip span { overflow: hidden; text-overflow: ellipsis; }
 .raster-rahmen.tag .ganztag-chip, .raster-rahmen.tag .ohne-chip { min-height: 32px; padding: 4px 10px; font-size: 14px; }
 /* Vor 6 Uhr: Schild mit Uhrzeit im Tageskopf */
@@ -976,7 +980,7 @@ input[type='date'].feld::-webkit-date-and-time-value { text-align: left; }
   min-height: 26px;
   padding: 2px 8px;
   border-radius: 7px;
-  background: var(--zart-3);
+  background: var(--block-jade);
   font-size: 12.5px;
   line-height: 1.25;
   text-align: left;
@@ -985,7 +989,7 @@ input[type='date'].feld::-webkit-date-and-time-value { text-align: left; }
   white-space: nowrap;
   color: #22383a;
 }
-.frueh-chip.erledigt { background: var(--zart); color: var(--tinte-blass); text-decoration: line-through; }
+.frueh-chip.erledigt { background: var(--block-zart); color: var(--tinte-blass); text-decoration: line-through; }
 .ganztag-chip small, .frueh-chip small { font-size: 0.86em; opacity: 0.75; font-variant-numeric: tabular-nums; }
 .raster-rahmen.tag .frueh-chip { min-height: 32px; padding: 4px 10px; font-size: 14px; }
 .raster-rahmen.kompakt .frueh-chip { min-height: 17px; padding: 1px 3px; border-radius: 5px; font-size: 10px; line-height: 1.3; text-overflow: clip; }
@@ -1007,7 +1011,7 @@ input[type='date'].feld::-webkit-date-and-time-value { text-align: left; }
   background-size: 100% var(--stunde);
   background-position: 0 var(--raster-oben, 0px);
 }
-.tag-spalte.heute { background-color: rgba(225, 236, 232, 0.35); }
+.tag-spalte.heute { background-color: #f8f8f9; }
 
 /* Blöcke: Termine in der Farbe ihrer Kategorie, Aufgaben in Jade */
 .block {
@@ -1022,9 +1026,9 @@ input[type='date'].feld::-webkit-date-and-time-value { text-align: left; }
 }
 .block strong { display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .block span { display: block; font-size: 11.5px; opacity: 0.8; white-space: nowrap; overflow: hidden; }
-.block.termin { display: flex; flex-direction: column; justify-content: flex-start; padding: 3px 6px; border-left: 3px solid var(--mittel); }
-.block.aufgabe { display: flex; align-items: flex-start; background: var(--zart-3); }
-.block.aufgabe.erledigt { background: var(--zart); color: var(--tinte-blass); }
+.block.termin { display: flex; flex-direction: column; justify-content: flex-start; padding: 3px 6px; border-left: 3px solid var(--block-salbei); }
+.block.aufgabe { display: flex; align-items: flex-start; background: var(--block-jade); }
+.block.aufgabe.erledigt { background: var(--block-zart); color: var(--tinte-blass); }
 .block.aufgabe.erledigt strong { text-decoration: line-through; }
 .block-haken { flex: none; width: 26px; height: 22px; display: grid; place-items: center; }
 .block-haken span {
@@ -1033,7 +1037,7 @@ input[type='date'].feld::-webkit-date-and-time-value { text-align: left; }
   display: grid;
   place-items: center;
   border-radius: 50%;
-  border: 1.5px solid #4c6f72;
+  border: 1.5px solid var(--block-petrol);
   opacity: 1;
   color: #fff;
 }
@@ -1081,7 +1085,8 @@ input[type='date'].feld::-webkit-date-and-time-value { text-align: left; }
 .raster-rahmen.kompakt .block.termin { padding: 2px 2px 2px 3px; border-left-width: 2px; }
 .raster-rahmen.kompakt .block-text { padding: 2px 3px; }
 
-.jetzt-linie { position: absolute; left: 0; right: 0; z-index: 2; height: 2px; margin-top: -1px; background: var(--gold); pointer-events: none; }
+/* Jetzt-Linie pastellrot (bis 10.1.0 gold), damit sie im Grün-Blau sichtbar bleibt */
+.jetzt-linie { position: absolute; left: 0; right: 0; z-index: 2; height: 2px; margin-top: -1px; background: var(--gefahr); pointer-events: none; }
 .jetzt-linie::before {
   content: '';
   position: absolute;
@@ -1090,7 +1095,7 @@ input[type='date'].feld::-webkit-date-and-time-value { text-align: left; }
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--gold);
+  background: var(--gefahr);
 }
 .raster-rahmen.kompakt .jetzt-linie::before { left: -3px; top: -2px; width: 6px; height: 6px; }
 
@@ -1133,11 +1138,11 @@ input[type='date'].feld::-webkit-date-and-time-value { text-align: left; }
 .raster-rahmen.kompakt .zieh-vorschau { padding: 1px 2px; border-width: 1.5px; border-radius: 5px; font-size: 9.5px; }
 
 /* Umschalter in der 7-Tage-Ansicht: alle Tage auf einen Blick oder breitere Spalten */
-.kal-zoom { flex: none; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; color: var(--akzent); }
+.kal-zoom { flex: none; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; color: var(--tinte); }
 
 /* ---------- Monat ---------- */
 
-.monat { background: var(--flaeche); border: 1px solid var(--linie); border-radius: var(--rund); overflow: hidden; }
+.monat { background: var(--flaeche); border-radius: var(--rund); box-shadow: var(--schatten); overflow: hidden; }
 .monat-wochentage { display: grid; grid-template-columns: repeat(7, 1fr); padding: 8px 0 4px; }
 .monat-wochentage span { text-align: center; font-size: 12.5px; color: var(--tinte-blass); }
 .monat-raster { display: grid; grid-template-columns: repeat(7, 1fr); }
@@ -1145,7 +1150,7 @@ input[type='date'].feld::-webkit-date-and-time-value { text-align: left; }
 .monat-tag .zahl { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; font-size: 15px; }
 .monat-tag.ausserhalb .zahl { color: var(--tinte-blass); }
 .monat-tag.heute .zahl { background: var(--akzent); color: #fff; }
-.monat-tag.gewaehlt .zahl { box-shadow: 0 0 0 2px var(--mittel); }
+.monat-tag.gewaehlt .zahl { box-shadow: 0 0 0 2px var(--akzent); }
 .monat-tag.gewaehlt:not(.heute) .zahl { background: var(--zart); }
 .monat-punkte { display: flex; gap: 3px; height: 6px; }
 .monat-punkte i { width: 6px; height: 6px; border-radius: 50%; }
@@ -1191,7 +1196,7 @@ div.aufgabe-haupt { cursor: default; }
 .fuss-stapel { display: flex; flex-direction: column; gap: 10px; }
 
 /* Fenster für einen Tag: Stand der Menge */
-.menge-stand { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: var(--rund); background: var(--zart); }
+.menge-stand { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: var(--rund); background: var(--flaeche); box-shadow: var(--schatten); }
 .menge-stand p { font-size: 16px; color: var(--tinte-leise); }
 .menge-stand strong { font-size: 30px; font-weight: 500; line-height: 1; color: var(--tinte); margin-right: 4px; }
 .menge-balken { height: 8px; border-radius: 4px; background: var(--zart-2); overflow: hidden; }
@@ -1212,11 +1217,11 @@ div.aufgabe-haupt { cursor: default; }
   gap: 6px;
   padding: 13px 14px 14px;
   border-radius: var(--rund-klein);
-  border: 1px solid var(--linie);
   background: var(--flaeche);
+  box-shadow: var(--schatten-klein);
 }
 .zahlen-raster dt { display: flex; align-items: center; gap: 6px; font-size: 13.5px; line-height: 1.25; color: var(--tinte-leise); }
-.zahlen-raster dt .icon { color: var(--zart-3); }
+.zahlen-raster dt .icon { color: var(--mittel); }
 .zahlen-raster dd { font-size: 22px; font-weight: 450; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .zahlen-raster .gold dd, .zahlen-raster .gold dt .icon { color: var(--gold); }
 
@@ -1232,15 +1237,16 @@ div.aufgabe-haupt { cursor: default; }
 /* Tage vor dem Beginn des Habits: nur ein zarter Umriss. Künftige Tage bleiben leer. */
 .heat-zelle.s-vor { background: transparent; box-shadow: inset 0 0 0 1px var(--linie); }
 .heat-zelle.zukunft { background: transparent; }
-.heat-zelle.s-1 { background: #dcc9ba; }
-.heat-zelle.s-2 { background: var(--zart-3); }
-.heat-zelle.s-3 { background: var(--mittel); }
-.heat-zelle.s-4 { background: var(--akzent); }
+/* Stufen in Grün (bis 10.1.0 Braun) */
+.heat-zelle.s-1 { background: #dfeadd; }
+.heat-zelle.s-2 { background: #c1d7c1; }
+.heat-zelle.s-3 { background: #a2c2a5; }
+.heat-zelle.s-4 { background: #82a886; }
 .heat-zelle.s-ruhe {
   background: repeating-linear-gradient(135deg, var(--zart-2) 0 2px, transparent 2px 5px);
   box-shadow: inset 0 0 0 1px var(--zart-2);
 }
-.heat-zelle.heute { outline: 2px solid var(--gold); outline-offset: 1px; }
+.heat-zelle.heute { outline: 2px solid var(--akzent); outline-offset: 1px; }
 .heat-fuss { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .heat-legende { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 12.5px; color: var(--tinte-leise); }
 .heat-legende span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
@@ -1259,7 +1265,7 @@ div.aufgabe-haupt { cursor: default; }
 .notiz-inhalt { display: flex; flex-direction: column; gap: 16px; padding: 18px 16px; }
 .notiz-text { display: flex; flex-direction: column; gap: 10px; font-size: 16.5px; line-height: 1.55; overflow-wrap: anywhere; }
 .notiz-text h3 { font-size: 20px; font-weight: 500; line-height: 1.25; margin-top: 4px; }
-.notiz-text h4 { font-size: 17px; font-weight: 500; line-height: 1.3; color: var(--akzent); margin-top: 2px; }
+.notiz-text h4 { font-size: 17px; font-weight: 600; line-height: 1.3; color: var(--tinte); margin-top: 2px; }
 .notiz-text strong { font-weight: 600; }
 .notiz-text ul, .notiz-text ol { display: flex; flex-direction: column; gap: 4px; padding-left: 22px; }
 .notiz-text ul { list-style: disc; }
@@ -1290,9 +1296,9 @@ div.aufgabe-haupt { cursor: default; }
 .schreib-neu { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 4px; }
 .schreib-neu .chip, .tab-block .chip { display: inline-flex; align-items: center; gap: 5px; }
 
-.text-block { border: 1px solid var(--linie); border-radius: var(--rund-klein); background: var(--flaeche); overflow: hidden; }
+.text-block { border: 1px solid #e3e4e8; border-radius: var(--rund-klein); background: var(--flaeche); overflow: hidden; }
 .format-leiste { display: flex; gap: 2px; padding: 4px 6px; border-bottom: 1px solid var(--linie); background: var(--zart); }
-.format-leiste button { width: 44px; height: 40px; display: grid; place-items: center; border-radius: 9px; color: var(--akzent); }
+.format-leiste button { width: 44px; height: 40px; display: grid; place-items: center; border-radius: 9px; color: var(--tinte); }
 .format-leiste button:active { background: var(--zart-2); }
 /* Das Textfeld wächst mit: Ein unsichtbarer Zwilling mit demselben Text bestimmt die Höhe. */
 .wachs { display: grid; }
@@ -1354,15 +1360,15 @@ div.aufgabe-haupt { cursor: default; }
   display: grid;
   place-items: center;
   border-radius: 20px;
-  border: 1px solid var(--linie);
   background: var(--flaeche);
+  box-shadow: var(--schatten-klein);
   font-size: 25px;
   font-weight: 400;
   font-variant-numeric: lining-nums tabular-nums;
   color: var(--tinte);
 }
 .pin-taste:active { background: var(--zart); }
-.pin-taste.leise { border-color: transparent; background: transparent; color: var(--tinte-leise); }
+.pin-taste.leise { background: transparent; box-shadow: none; color: var(--tinte-leise); }
 .pin-taste:disabled { opacity: 0.3; }
 
 /* Suche */
@@ -1373,7 +1379,7 @@ div.aufgabe-haupt { cursor: default; }
 .such-feld .knopf-rund { position: absolute; right: 2px; }
 .such-hinweis { margin-top: -6px; font-size: 15px; }
 .wachs > textarea:focus { box-shadow: none; }
-.text-block:focus-within { border-color: var(--akzent); box-shadow: 0 0 0 3px rgba(160, 126, 105, 0.28); }
+.text-block:focus-within { border-color: var(--akzent); box-shadow: 0 0 0 3px rgba(28, 28, 30, 0.12); }
 
 /* ==========================================================================
    Zyklus und Ziele (ab Etappe 7)
@@ -1386,7 +1392,7 @@ div.aufgabe-haupt { cursor: default; }
 .zyklus-stand h2 { font-size: 24px; font-weight: 500; line-height: 1.2; }
 .zyklus-stand > p { font-size: 15.5px; color: var(--tinte-leise); }
 .zyklus-stand .zyklus-tag { font-size: 14px; font-weight: 500; color: var(--gold); }
-.zyklus-stand .zyklus-merk { display: flex; gap: 6px; align-items: flex-start; font-size: 14.5px; color: var(--akzent); }
+.zyklus-stand .zyklus-merk { display: flex; gap: 6px; align-items: flex-start; font-size: 14.5px; color: var(--tinte); }
 .zyklus-merk .icon { flex: none; margin-top: 3px; }
 .zyklus-hinweis { font-size: 14px; line-height: 1.45; }
 
@@ -1405,10 +1411,11 @@ div.aufgabe-haupt { cursor: default; }
   background: var(--tinte);
   box-shadow: 0 0 0 2px var(--flaeche);
 }
-.phase-menstruation { background: #c58f86; }
-.phase-follikel { background: var(--zart-2); }
+/* Phasen in Pastell (bis 10.1.0 Sand- und Brauntöne) */
+.phase-menstruation { background: #d9998f; }
+.phase-follikel { background: #bcd3e8; }
 .phase-eisprung { background: var(--gold); }
-.phase-luteal { background: var(--zart-3); }
+.phase-luteal { background: #d3c5e6; }
 .phasen-namen { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12.5px; color: var(--tinte-leise); }
 .phasen-namen span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .phasen-namen span.aktiv { color: var(--tinte); font-weight: 500; }
@@ -1423,16 +1430,16 @@ div.aufgabe-haupt { cursor: default; }
   gap: 10px;
   padding: 15px 16px 14px;
   border-radius: var(--rund);
-  border: 1px solid var(--linie);
   background: var(--flaeche);
+  box-shadow: var(--schatten);
   text-align: left;
 }
 .ziel-karte:active { background: var(--zart); }
 .ziel-kopf { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .ziel-kopf strong { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: 17.5px; font-weight: 500; line-height: 1.25; overflow-wrap: anywhere; }
 .ziel-kopf strong .icon { flex: none; color: var(--gold); }
-.ziel-prozent { flex: none; font-size: 15px; font-weight: 500; color: var(--akzent); font-variant-numeric: tabular-nums; }
-.ziel-balken { height: 8px; border-radius: 4px; background: var(--zart); overflow: hidden; }
+.ziel-prozent { flex: none; font-size: 15px; font-weight: 600; color: var(--tinte); font-variant-numeric: tabular-nums; }
+.ziel-balken { height: 8px; border-radius: 4px; background: var(--zart-2); overflow: hidden; }
 .ziel-balken i { display: block; height: 100%; border-radius: 4px; background: var(--gold); transition: width 0.2s ease; }
 .ziel-meta { display: flex; flex-wrap: wrap; gap: 3px 14px; font-size: 13.5px; color: var(--tinte-leise); }
 .ziel-meta span { display: inline-flex; align-items: center; gap: 6px; }
@@ -1486,14 +1493,15 @@ div.aufgabe-haupt { cursor: default; }
   display: flex;
   flex-direction: column;
   border-radius: var(--rund);
-  background: var(--zart);
+  background: rgba(28, 28, 30, 0.045);
   scroll-snap-align: start;
 }
 .board-spalte-kopf { flex: none; display: flex; align-items: center; gap: 8px; padding: 4px 2px 0 14px; }
 .board-spalte-kopf h2 { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; font-size: 15.5px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .board-spalte-kopf h2 .icon { flex: none; color: var(--gold); }
 .board-spalte-kopf > span { font-size: 14px; color: var(--tinte-leise); font-variant-numeric: tabular-nums; }
-.board-spalte.ablage-ziel { box-shadow: inset 0 0 0 2px var(--gold); }
+/* Ziel und Einfügemarke beim Ziehen: schwarz (bis 10.1.0 gold) */
+.board-spalte.ablage-ziel { box-shadow: inset 0 0 0 2px var(--akzent); }
 
 .board-karten {
   flex: 1;
@@ -1505,7 +1513,7 @@ div.aufgabe-haupt { cursor: default; }
   overflow-y: auto;
   overscroll-behavior-y: contain;
 }
-.board-karten.einfuegen-ende::after { content: ''; flex: none; height: 3px; border-radius: 2px; background: var(--gold); }
+.board-karten.einfuegen-ende::after { content: ''; flex: none; height: 3px; border-radius: 2px; background: var(--akzent); }
 .board-leer { padding: 12px 8px; font-size: 14px; text-align: center; color: var(--tinte-blass); }
 
 .k-karte {
@@ -1513,9 +1521,9 @@ div.aufgabe-haupt { cursor: default; }
   flex: none;
   display: flex;
   align-items: flex-start;
-  border-radius: 12px;
-  border: 1px solid var(--linie);
+  border-radius: 14px;
   background: var(--flaeche);
+  box-shadow: var(--schatten-klein);
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
@@ -1528,7 +1536,7 @@ div.aufgabe-haupt { cursor: default; }
   top: -6px;
   height: 3px;
   border-radius: 2px;
-  background: var(--gold);
+  background: var(--akzent);
 }
 .k-karte.wird-gezogen { opacity: 0.35; }
 .k-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 10px 0 10px; text-align: left; }
@@ -1536,11 +1544,12 @@ div.aufgabe-haupt { cursor: default; }
 .k-meta { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 12.5px; color: var(--tinte-leise); }
 .k-meta span { display: inline-flex; align-items: center; gap: 4px; }
 .k-meta .gold { color: var(--gold); }
+.k-meta .mittel { color: var(--orange); }
 .k-mehr { flex: none; width: 38px; height: 40px; display: grid; place-items: center; color: var(--tinte-blass); }
 .k-karte.erledigt strong { color: var(--tinte-blass); text-decoration: line-through; }
 .k-karte.erledigt .k-meta { color: var(--tinte-blass); }
 
-.board-neu { flex: none; display: flex; align-items: center; gap: 6px; min-height: 46px; padding: 0 14px; font-size: 15px; font-weight: 500; color: var(--akzent); }
+.board-neu { flex: none; display: flex; align-items: center; gap: 6px; min-height: 46px; padding: 0 14px; font-size: 15px; font-weight: 500; color: var(--tinte); }
 .board-spalte-neu {
   flex: none;
   align-self: flex-start;
@@ -1576,43 +1585,14 @@ div.aufgabe-haupt { cursor: default; }
   overflow: hidden;
   text-overflow: ellipsis;
   pointer-events: none;
-  box-shadow: 0 8px 20px rgba(62, 43, 35, 0.3);
+  box-shadow: 0 8px 20px rgba(20, 20, 28, 0.3);
 }
 
 /* ---------- Level und Garten (ab Etappe 9) ---------- */
 
 /* Balken für die EP bis zum nächsten Level */
-.ep-balken { display: block; height: 6px; border-radius: 3px; background: var(--zart); overflow: hidden; }
+.ep-balken { display: block; height: 6px; border-radius: 3px; background: var(--zart-2); overflow: hidden; }
 .ep-balken i { display: block; height: 100%; border-radius: 3px; background: var(--gold); transition: width 0.25s ease; }
-
-/* Schmale Zeile oben im Tagesbereich */
-.level-zeile {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 56px;
-  padding: 9px 12px 9px 12px;
-  background: var(--flaeche);
-  border: 1px solid var(--linie);
-  border-radius: var(--rund);
-  color: var(--tinte-blass);
-  text-align: left;
-}
-.level-icon {
-  flex: none;
-  width: 36px;
-  height: 36px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--gold-zart);
-  color: var(--gold);
-}
-.level-mitte { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
-.level-kopf { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.level-kopf strong { font-size: 16px; font-weight: 500; color: var(--tinte); }
-.level-kopf span { font-size: 13.5px; color: var(--tinte-leise); }
 
 /* Seite „Garten“ */
 .garten-karte { padding: 12px; }
@@ -1635,14 +1615,14 @@ div.aufgabe-haupt { cursor: default; }
 [data-lang] * { -webkit-touch-callout: none; }
 /* Leichte Hervorhebung, solange der Finger ruht */
 li.lang-druck, li.lang-druck > .zeile-haupt, li.lang-druck .aufgabe-zeile, li.lang-druck .agenda-zeile, li.lang-druck .ziel-karte {
-  background-color: var(--zart) !important;
+  background-color: var(--leise-flaeche) !important;
   transition: background-color 0.3s ease;
 }
 .block.lang-druck, .ganztag-chip.lang-druck { filter: brightness(0.93); transition: filter 0.3s ease; }
 
 /* ---------- Tab „Heute“: andere Tage und eigene Anordnung (ab 9.2.0) ---------- */
 
-/* Kopf: Titel und Datum öffnen die Datumswahl, rechts die Pfeile */
+/* Unsichtbares Datumsfeld über einem Text: Antippen öffnet die Datumswahl (seit 10.0.0 über der Wochenleiste) */
 .tag-wahl { position: relative; }
 .tag-wahl-feld {
   position: absolute;
@@ -1657,15 +1637,11 @@ li.lang-druck, li.lang-druck > .zeile-haupt, li.lang-druck .aufgabe-zeile, li.la
   background: transparent;
 }
 .tag-wahl-feld::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
-.kopf-tage { flex: none; display: flex; align-items: center; gap: 2px; margin-right: -10px; }
-.kopf-pfeil { width: 42px; height: 44px; display: grid; place-items: center; border-radius: 50%; color: #fff; }
-.kopf-aktion.klein { min-height: 32px; padding: 0 12px; margin-right: 4px; font-size: 14px; }
 
 /* Die Bereiche selbst bilden keinen eigenen Kasten, damit der Abstand der Seite gleich bleibt */
 .bereich { display: contents; }
-.level-zeile[data-lang], .abschnitt-kopf[data-lang] { -webkit-user-select: none; user-select: none; }
+.abschnitt-kopf[data-lang] { -webkit-user-select: none; user-select: none; }
 .abschnitt-kopf.lang-druck h2 { color: var(--tinte); }
-.level-zeile.lang-druck { background: var(--zart); }
 
 .heute-fuss { display: flex; flex-direction: column; align-items: center; gap: 2px; padding-top: 2px; text-align: center; }
 .heute-fuss p { font-size: 13.5px; color: var(--tinte-blass); }
@@ -1692,7 +1668,7 @@ li.lang-druck, li.lang-druck > .zeile-haupt, li.lang-druck .aufgabe-zeile, li.la
   z-index: 2;
   transition: none;
   border-radius: 12px;
-  box-shadow: 0 6px 18px rgba(62, 43, 35, 0.18);
+  box-shadow: 0 6px 18px rgba(20, 20, 28, 0.16);
 }
 .anpassen-zeile .griff {
   flex: none;
@@ -1710,3 +1686,160 @@ li.lang-druck, li.lang-druck > .zeile-haupt, li.lang-druck .aufgabe-zeile, li.la
 .anpassen-name strong { font-size: 16px; font-weight: 500; color: var(--tinte); }
 .anpassen-name small { font-size: 13px; color: var(--tinte-blass); }
 .anpassen-zeile.aus .anpassen-name strong { color: var(--tinte-blass); }
+
+/* ==========================================================================
+   Tab „Heute“ im Dashboard-Look (ab 10.0.0)
+   Vorlage: hellgrauer Grund, weiße Karten mit runden Ecken und weichem Schatten,
+   schwarze Pillen für Ausgewähltes, grüne Haken, Pastell-Akzente. Nur hell.
+   Seit 10.2.0 gelten die Farben in der ganzen App (siehe Variablen oben). Hier steht nur
+   noch, was dem Tab „Heute“ eigen ist: Kopfkarte, Wochenleiste, Bereiche als Karten.
+   ========================================================================== */
+
+.dashboard { background: var(--grund); color: var(--tinte); }
+
+.dashboard .seite { padding: 14px 14px calc(var(--unten-sicher) + 36px); gap: 14px; }
+
+/* Karten */
+.d-karte,
+.dashboard .seite > .karte,
+.dashboard .bereich > .abschnitt {
+  background: var(--flaeche);
+  border: 0;
+  border-radius: 22px;
+  box-shadow: var(--schatten);
+}
+
+/* ---------- Kopf: Begrüßung, Fortschritt, Garten ---------- */
+
+.d-kopf { display: flex; flex-direction: column; gap: 16px; padding: 18px 16px 16px 18px; }
+.d-gruss h1 { font-size: 28px; font-weight: 600; line-height: 1.12; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.d-gruss p { margin-top: 5px; font-size: 14.5px; color: var(--tinte-leise); }
+.d-stand { display: grid; grid-template-columns: minmax(0, 1fr) 47%; align-items: end; gap: 14px; }
+.d-prozent { min-width: 0; padding-bottom: 2px; }
+.d-prozent strong {
+  display: flex;
+  align-items: baseline;
+  font-size: 52px;
+  font-weight: 600;
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.d-prozent strong small { margin-left: 4px; font-size: 26px; font-weight: 500; letter-spacing: 0; }
+.d-prozent span { display: block; margin-top: 8px; font-size: 14px; line-height: 1.3; color: var(--tinte-leise); }
+
+.d-garten { display: flex; flex-direction: column; gap: 6px; min-width: 0; text-align: left; border-radius: 14px; }
+.d-garten-bild { display: block; border-radius: 14px; overflow: hidden; background: #e1f1f5; }
+.d-garten-bild svg { display: block; width: 100%; height: auto; }
+.d-garten-level { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; padding: 2px 2px 0; }
+.d-garten-level strong { font-size: 14px; font-weight: 600; white-space: nowrap; }
+.d-garten-level span { font-size: 12px; color: var(--tinte-leise); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.d-garten .ep-balken { height: 5px; margin: 0 2px; background: var(--zart-2); }
+.d-garten:active .d-garten-bild { opacity: 0.85; }
+
+/* ---------- Wochenleiste ---------- */
+
+.d-woche { display: flex; flex-direction: column; gap: 10px; }
+.d-woche-kopf { display: flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 2px; }
+.d-pfeil {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--flaeche);
+  box-shadow: var(--schatten);
+  color: var(--tinte);
+}
+.d-pfeil:active { background: var(--zart); }
+.d-woche-name { min-width: 0; padding: 8px 8px; font-size: 15px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.d-pille {
+  flex: none;
+  margin-left: auto;
+  min-height: 34px;
+  padding: 0 15px;
+  border-radius: 999px;
+  background: var(--akzent);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 500;
+}
+.d-tage { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.d-tag {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 0 9px;
+  border-radius: 16px;
+  background: var(--flaeche);
+  box-shadow: var(--schatten);
+  color: var(--tinte-leise);
+  transition: background-color 0.15s ease;
+}
+.d-tag:active { background: var(--zart); }
+.d-tag-name { display: inline-flex; align-items: center; gap: 3px; font-size: 12.5px; line-height: 1.2; }
+/* Heute: kleiner grüner Punkt neben dem Wochentag */
+.d-tag.ist-heute .d-tag-name { color: var(--tinte); font-weight: 600; }
+.d-tag.ist-heute .d-tag-name::after { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--gold); }
+.d-tag.gewaehlt { background: var(--akzent); color: rgba(255, 255, 255, 0.78); }
+.d-tag.gewaehlt:active { background: var(--akzent-tief); }
+.d-tag.gewaehlt .d-tag-name { color: #fff; }
+.d-tag.gewaehlt.ist-heute .d-tag-name::after { background: #a9cdac; }
+
+.d-ring { position: relative; width: 36px; height: 36px; display: grid; place-items: center; }
+.d-ring svg { position: absolute; inset: 0; }
+.d-ring b { font-size: 13.5px; font-weight: 600; color: var(--tinte); font-variant-numeric: tabular-nums; }
+.d-ring-spur { stroke: var(--zart-2); }
+.d-ring-wert { stroke: var(--tinte); transition: stroke-dasharray 0.25s ease; }
+.d-ring.voll .d-ring-wert { stroke: var(--gold); }
+.d-ring.nichts .d-ring-spur { stroke-dasharray: 2.2 3.4; }
+.d-tag.gewaehlt .d-ring b { color: #fff; }
+.d-tag.gewaehlt .d-ring-spur { stroke: rgba(255, 255, 255, 0.24); }
+.d-tag.gewaehlt .d-ring-wert { stroke: #fff; }
+.d-tag.gewaehlt .d-ring.voll .d-ring-wert { stroke: #a9cdac; }
+
+/* ---------- Bereiche als Karten ---------- */
+
+.dashboard .bereich > .abschnitt { gap: 0; padding: 4px 4px 6px; }
+.dashboard .bereich .abschnitt-kopf { align-items: center; min-height: 50px; padding: 6px 8px 2px 14px; }
+.dashboard .bereich .abschnitt-kopf h2 { font-size: 18px; font-weight: 600; color: var(--tinte); letter-spacing: -0.005em; }
+.dashboard .bereich .abschnitt-kopf h2.warnung { color: var(--gefahr); }
+.dashboard .bereich .abschnitt-kopf > span,
+.dashboard .bereich .kopf-rechts > span { font-size: 14px; color: var(--tinte-leise); font-variant-numeric: tabular-nums; }
+.dashboard .bereich .abschnitt-kopf > span:last-child { padding-right: 8px; }
+.dashboard .abschnitt-kopf .kopf-rechts { align-items: center; gap: 10px; }
+.dashboard .abschnitt-kopf .knopf-text {
+  min-height: 32px;
+  padding: 0 13px;
+  border-radius: 999px;
+  background: var(--zart);
+  color: var(--tinte);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.dashboard .abschnitt-kopf .knopf-text:active { background: var(--zart-2); }
+.dashboard .abschnitt-kopf.lang-druck h2 { color: var(--tinte-leise); }
+
+/* Listen in der Karte: ohne eigenen Rahmen, feine eingerückte Trennlinien */
+.dashboard .bereich .gruppe { background: transparent; border: 0; border-radius: 0; box-shadow: none; }
+.dashboard .bereich .gruppe > li + li {
+  border-top: 0;
+  background-image: linear-gradient(#ededf0, #ededf0);
+  background-repeat: no-repeat;
+  background-position: 46px 0;
+  background-size: calc(100% - 58px) 1px;
+}
+.dashboard .bereich .leer-zeile { padding: 8px 14px 12px; }
+.dashboard .bereich > .abschnitt > .karte { border: 0; background: transparent; box-shadow: none; padding: 6px 12px 10px 14px; }
+.dashboard li.lang-druck,
+.dashboard li.lang-druck .aufgabe-zeile,
+.dashboard li.lang-druck .agenda-zeile { border-radius: 14px; }
+
+/* Pastell-Akzent der Zyklus-Karte */
+.dashboard [data-bereich='zyklus'] .karte-icon { background: #f6e4e1; color: #b97a71; }
+.dashboard .hinweis-karte .knopf { min-height: 44px; }
+
+.dashboard .heute-fuss .knopf-text { color: var(--tinte-leise); }

@@ -1,8 +1,7 @@
 // Garten: Level, Erfahrungspunkte (EP) und das Bild des Gartens.
-// Dazu die kleine Level-Zeile für den Tagesbereich.
+// Dazu der kleine Garten mit Level-Zeile für den Kopf des Tabs „Heute“.
 
 import { html, useMemo } from '../../bibliothek/preact-htm.js';
-import { Icon } from '../bausteine/icon.js';
 import { useDaten, geheZu } from '../haken.js';
 import * as punkte from '../punkte.js';
 import { gartenSvg, VOLL_AB_LEVEL } from '../garten-bild.js';
@@ -10,21 +9,20 @@ import { gartenSvg, VOLL_AB_LEVEL } from '../garten-bild.js';
 const zahl = (n) => n.toLocaleString('de-DE');
 const mehrzahl = (anzahl, eins, viele) => `${anzahl} ${anzahl === 1 ? eins : viele}`;
 
-// Schmale Zeile ganz oben im Tab „Heute“. Antippen öffnet den Garten.
-export function LevelZeile({ lang = null }) {
+// Kleiner Garten im Kopf des Tabs „Heute“, darunter Level und EP bis zum nächsten Level.
+// Antippen öffnet den Garten. (Bis 9.2.0 stand hier nur eine Level-Zeile.)
+export function GartenKlein() {
   const s = punkte.stand();
+  const bild = useMemo(() => gartenSvg(s.level), [s.level]);
   return html`
-    <button class="level-zeile" type="button" data-lang=${lang} onClick=${() => geheZu('garten')}
-      aria-label=${`Level ${s.level}, ${s.imLevel} von ${s.noetig} EP bis Level ${s.level + 1}. Garten öffnen`}>
-      <span class="level-icon"><${Icon} name="sprout" groesse=${19} /></span>
-      <span class="level-mitte">
-        <span class="level-kopf">
-          <strong>Level ${s.level}</strong>
-          <span>${zahl(s.imLevel)} / ${zahl(s.noetig)} EP</span>
-        </span>
-        <span class="ep-balken"><i style=${`width:${Math.round(s.anteil * 100)}%`}></i></span>
+    <button class="d-garten" type="button" onClick=${() => geheZu('garten')}
+      aria-label=${`Garten öffnen. Level ${s.level}, ${s.imLevel} von ${s.noetig} EP bis Level ${s.level + 1}`}>
+      <span class="d-garten-bild" aria-hidden="true" dangerouslySetInnerHTML=${{ __html: bild }}></span>
+      <span class="d-garten-level">
+        <strong>Level ${s.level}</strong>
+        <span>${zahl(s.imLevel)} / ${zahl(s.noetig)} EP</span>
       </span>
-      <${Icon} name="chevron-right" groesse=${18} />
+      <span class="ep-balken"><i style=${`width:${Math.round(s.anteil * 100)}%`}></i></span>
     </button>
   `;
 }
