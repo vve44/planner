@@ -297,7 +297,7 @@ function richteZiehenEin(rahmen, onAblegen) {
   let gesperrtBis = 0;
   let letzte = { x: 0, y: 0 };
   let rollUhr = null;
-  let amRandSeit = 0;
+  let amRand = { hoch: 0, quer: 0 }; // seit wann der Finger dort verweilt
 
   const quelle = (ziel) => (ziel instanceof Element ? ziel.closest('[data-zieh-id]') : null);
 
@@ -357,14 +357,13 @@ function richteZiehenEin(rahmen, onAblegen) {
     else if (y > r.top && y < r.top + 40) dy = -12;
     if (x > q.right - 30) dx = 12;
     else if (x < q.left + 24) dx = -12;
-    if (!dy && !dx) {
-      amRandSeit = 0;
-      return;
-    }
-    // Erst rollen, wenn der Finger kurz am Rand verweilt. Sonst würde schon das
+    // Erst rollen, wenn der Finger kurz an diesem Rand verweilt. Sonst würde schon das
     // Durchqueren des Randes (zum Beispiel aus der oberen Leiste heraus) rollen.
-    if (!amRandSeit) amRandSeit = Date.now();
-    if (Date.now() - amRandSeit < 280) return;
+    const jetzt = Date.now();
+    amRand = { hoch: dy ? amRand.hoch || jetzt : 0, quer: dx ? amRand.quer || jetzt : 0 };
+    if (jetzt - amRand.hoch < 280) dy = 0;
+    if (jetzt - amRand.quer < 280) dx = 0;
+    if (!dy && !dx) return;
     const vorher = [hoch.scrollTop, quer.scrollLeft];
     hoch.scrollTop += dy;
     quer.scrollLeft += dx;
@@ -395,7 +394,7 @@ function richteZiehenEin(rahmen, onAblegen) {
       ziel: null,
     };
     ziehtGerade = true;
-    amRandSeit = 0;
+    amRand = { hoch: 0, quer: 0 };
     el.classList.add('wird-gezogen');
     rahmen.classList.add('zieht');
     if (navigator.vibrate) navigator.vibrate(8);

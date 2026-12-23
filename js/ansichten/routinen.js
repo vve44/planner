@@ -1,13 +1,14 @@
-// Routinen: Vorlagen für Aufgaben mit festem Paket an Unteraufgaben.
-// "Einplanen" öffnet das Aufgaben-Fenster mit allem vorbelegt.
+// Routinen: Vorlagen für Aufgaben mit festem Paket an Unteraufgaben (seit 10.9.0 als Kacheln).
+// „Einplanen“ öffnet das Aufgaben-Fenster mit allem vorbelegt.
 
 import { html, useState } from '../../bibliothek/preact-htm.js';
 import { Icon } from '../bausteine/icon.js';
 import { IconWahl } from '../bausteine/icon-wahl.js';
 import { PunktListe, DauerWahl } from '../bausteine/felder.js';
-import { Blatt, melde, oeffneBlatt } from '../bausteine/fenster.js';
+import { Blatt, oeffneBlatt } from '../bausteine/fenster.js';
 import { loescheEinfach } from '../bausteine/loeschen.js';
 import { registriere } from '../bausteine/lang-druck.js';
+import { SeitenKopf, Tupfer } from '../bausteine/karten-teile.js';
 import { oeffneAufgabe } from '../bausteine/aufgabe-blatt.js';
 import { useDaten } from '../haken.js';
 import * as store from '../store.js';
@@ -15,18 +16,25 @@ import * as routinen from '../routinen.js';
 import { neuerPunkt } from '../aufgaben.js';
 import { heute, dauerLesbar } from '../hilfen.js';
 
-export function Routinen() {
+const VORSCHAU = 4; // So viele Zeilen hat die Vorschau einer Kachel
+
+export function Routinen({ zurueck }) {
   useDaten();
   const [offen, setOffen] = useState(null); // null | { neu: true } | { id }
   const liste = routinen.alle();
 
-  const einplanen = (routine) => {
-    oeffneAufgabe({ vorgaben: { ...routinen.vorgabenAus(routine), plandatum: heute() } });
-  };
+  return html`
+    <div class="seite karten">
+      <${SeitenKopf} titel="Routinen" zurueck=${zurueck} />
 
-  if (!liste.length) {
-    return html`
-      <div class="seite">
+      ${liste.length ? html`
+        <ul class="l-kacheln">
+          ${liste.map((r) => html`<${RoutineKachel} key=${r.id} routine=${r} onOeffnen=${() => setOffen({ id: r.id })} />`)}
+        </ul>
+        <button class="knopf-plus" type="button" aria-label="Routine anlegen" onClick=${() => setOffen({ neu: true })}>
+          <${Icon} name="plus" groesse=${26} />
+        </button>
+      ` : html`
         <section class="leer">
           <span class="leer-icon"><${Icon} name="clipboard-list" groesse=${28} strich=${1.4} /></span>
           <h2>Noch keine Routinen</h2>
@@ -38,39 +46,43 @@ export function Routinen() {
             <${Icon} name="plus" /> Routine anlegen
           </button>
         </section>
-        ${offen && html`<${RoutineBlatt} offen=${offen} onSchliessen=${() => setOffen(null)} />`}
-      </div>
-    `;
-  }
-
-  return html`
-    <div class="seite">
-      <ul class="gruppe">
-        ${liste.map((r) => {
-          const teile = [];
-          if (r.unteraufgaben.length) teile.push(r.unteraufgaben.length === 1 ? '1 Unteraufgabe' : `${r.unteraufgaben.length} Unteraufgaben`);
-          if (r.dauerMin) teile.push(dauerLesbar(r.dauerMin));
-          return html`
-            <li class="zeile" key=${r.id} data-lang=${`routine:${r.id}`}>
-              <button class="zeile-haupt" type="button" onClick=${() => setOffen({ id: r.id })}>
-                <span class="listen-icon"><${Icon} name=${r.icon || 'clipboard-list'} groesse=${20} /></span>
-                <span class="zeile-text">
-                  <strong>${r.titel}</strong>
-                  ${teile.length > 0 && html`<span>${teile.join(', ')}</span>`}
-                </span>
-              </button>
-              <button class="zeilen-knopf" type="button" aria-label=${`${r.titel} einplanen`} onClick=${() => einplanen(r)}>Einplanen</button>
-            </li>
-          `;
-        })}
-      </ul>
-
-      <button class="knopf-plus" type="button" aria-label="Routine anlegen" onClick=${() => setOffen({ neu: true })}>
-        <${Icon} name="plus" groesse=${26} />
-      </button>
+      `}
 
       ${offen && html`<${RoutineBlatt} offen=${offen} onSchliessen=${() => setOffen(null)} />`}
     </div>
+  `;
+}
+
+// Kachel mit den ersten Unteraufgaben. Antippen öffnet die Routine, „Einplanen“ macht eine Aufgabe daraus.
+function RoutineKachel({ routine, onOeffnen }) {
+  const kategorie = routine.kategorieId ? store.hole(routine.kategorieId) : null;
+  const kategorieDa = kategorie && !kategorie.geloeschtAm;
+  const punkte = routine.unteraufgaben;
+  const sichtbar = punkte.slice(0, punkte.length > VORSCHAU ? VORSCHAU - 1 : VORSCHAU);
+  const rest = punkte.length - sichtbar.length;
+
+  return html`
+    <li data-lang=${`routine:${routine.id}`}>
+      <div class="l-kachel r-kachel" style=${kategorieDa ? `--k:${kategorie.farbe}` : null}>
+        <button class="r-haupt" type="button" onClick=${onOeffnen}>
+          <span class="l-kachel-kopf">
+            <span class="l-icon"><${Icon} name=${routine.icon || 'clipboard-list'} groesse=${19} /></span>
+            ${routine.dauerMin && html`<span class="r-dauer">${dauerLesbar(routine.dauerMin)}</span>`}
+          </span>
+          <strong>${routine.titel}</strong>
+          <span class="l-kachel-kategorie">${kategorieDa && html`<${Tupfer} kategorie=${kategorie} />`}${kategorieDa ? kategorie.name : 'Ohne Kategorie'}</span>
+          <span class="l-kachel-vorschau">
+            ${sichtbar.map((u) => html`<span key=${u.id}>${u.text}</span>`)}
+            ${rest > 0 && html`<span>+${rest} weitere</span>`}
+            ${!punkte.length && html`<span>Ohne Unteraufgaben</span>`}
+          </span>
+        </button>
+        <button class="zeilen-knopf" type="button" aria-label=${`${routine.titel} einplanen`}
+          onClick=${() => oeffneAufgabe({ vorgaben: { ...routinen.vorgabenAus(routine), plandatum: heute() } })}>
+          Einplanen
+        </button>
+      </div>
+    </li>
   `;
 }
 

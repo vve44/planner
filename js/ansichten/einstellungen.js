@@ -1,8 +1,9 @@
-// Einstellungen: Schrift, Backup, PIN für Notizen, Speicher und Version.
+// Einstellungen: Backup, Schrift, PIN für Notizen, Version und Speicher (seit 10.9.0 im Dashboard-Look).
 
 import { html, useState, useEffect } from '../../bibliothek/preact-htm.js';
 import { Icon } from '../bausteine/icon.js';
 import { melde } from '../bausteine/fenster.js';
+import { SeitenKopf } from '../bausteine/karten-teile.js';
 import { oeffneBackup } from '../bausteine/backup-dialoge.js';
 import { PinBlatt } from '../bausteine/pin-teile.js';
 import * as pin from '../pin.js';
@@ -26,25 +27,103 @@ export function gewaehlteSchrift() {
   return SCHRIFTEN.some((s) => s.wert === wert) ? wert : 'outfit';
 }
 
-export function Einstellungen() {
+export function Einstellungen({ zurueck }) {
   useDaten();
-  const [dauerhaft, setDauerhaft] = useState(null);
-  const [, setUpdateZaehler] = useState(0);
-  const [sucht, setSucht] = useState(false);
-  const [pinFenster, setPinFenster] = useState(null); // null | 'einrichten' | 'aendern' | 'vergessen'
+  return html`
+    <div class="seite karten">
+      <${SeitenKopf} titel="Einstellungen" zurueck=${zurueck} />
+      <${Backup} />
+      <${Schrift} />
+      <${Pin} />
+      <${Version} />
+      <${Speicher} />
+    </div>
+  `;
+}
 
-  useEffect(() => {
-    if (navigator.storage && navigator.storage.persisted) {
-      navigator.storage.persisted().then(setDauerhaft).catch(() => setDauerhaft(null));
-    }
-    return abonniereUpdate(() => setUpdateZaehler((n) => n + 1));
-  }, []);
+// Eine Zeile, die etwas öffnet oder auslöst
+function Zeile({ icon, name, info = null, ...rest }) {
+  return html`
+    <li class="zeile">
+      <button class="zeile-haupt" type="button" ...${rest}>
+        <span class="l-icon klein"><${Icon} name=${icon} groesse=${17} /></span>
+        <span class="zeile-text"><strong>${name}</strong>${info && html`<span>${info}</span>`}</span>
+        <${Icon} name="chevron-right" groesse=${18} klasse="zeile-pfeil" />
+      </button>
+    </li>
+  `;
+}
 
-  const schrift = gewaehlteSchrift();
+// Steht ganz oben: Die Zeile „Einstellungen“ in der Übersicht zeigt, wie alt das Backup ist.
+function Backup() {
   const status = backupStatus();
-  const anzahl = store.alleDatensaetze().filter((d) => !d.geloeschtAm).length;
+  const fehlt = !status.eingerichtet || status.faellig;
+  let stand = 'Nicht eingerichtet';
+  if (status.eingerichtet) stand = status.faellig ? 'Fällig' : vorTagen(status.tage);
+  return html`
+    <section class="abschnitt e-karte">
+      <div class="abschnitt-kopf"><h2>Backup</h2><span class=${fehlt ? 'mittel' : ''}>${stand}</span></div>
+      <dl class="h-zahlen">
+        <div><dt>Letztes Backup</dt><dd>${status.letztesAm ? datumMitZeit(status.letztesAm) : 'Noch keines'}</dd></div>
+        <div><dt>Erinnerung</dt><dd>${status.eingerichtet ? `Alle ${ERINNERUNG_TAGE} Tage im Tab „Heute“` : 'Nach dem Einrichten'}</dd></div>
+      </dl>
+      <button class="knopf" type="button" onClick=${() => oeffneBackup(status.eingerichtet ? 'erstellen' : 'einrichten')}>
+        <${Icon} name="shield-check" groesse=${20} /> ${status.eingerichtet ? 'Backup erstellen' : 'Backup einrichten'}
+      </button>
+      <ul class="gruppe">
+        <${Zeile} icon="upload" name="Backup wiederherstellen" onClick=${() => oeffneBackup('wiederherstellen')} />
+        ${status.eingerichtet && html`<${Zeile} icon="key-round" name="Backup-Passwort ändern" onClick=${() => oeffneBackup('passwort-aendern')} />`}
+      </ul>
+    </section>
+  `;
+}
 
-  const sucheNachUpdate = async () => {
+function Schrift() {
+  const schrift = gewaehlteSchrift();
+  return html`
+    <section class="abschnitt e-karte">
+      <div class="abschnitt-kopf"><h2>Schrift</h2></div>
+      <div class="e-schriften" role="radiogroup" aria-label="Schrift">
+        ${SCHRIFTEN.map((s) => html`
+          <button type="button" role="radio" key=${s.wert} aria-checked=${schrift === s.wert} class=${schrift === s.wert ? 'aktiv' : ''}
+            style=${`font-family:'${s.name}', var(--ersatz)`} onClick=${() => store.setzeEinstellung('schrift', s.wert)}>
+            <strong>${s.name}</strong>
+            <span>${s.text}</span>
+          </button>
+        `)}
+      </div>
+    </section>
+  `;
+}
+
+function Pin() {
+  const [fenster, setFenster] = useState(null); // null | 'einrichten' | 'aendern' | 'vergessen'
+  const gesperrt = store.liste('notiz').filter((n) => n.gesperrt).length;
+  return html`
+    <section class="abschnitt e-karte">
+      <div class="abschnitt-kopf"><h2>PIN für Notizen</h2><span>${pin.istGesetzt() ? 'Festgelegt' : 'Noch keine'}</span></div>
+      <p class="karten-hinweis">
+        Mit der vierstelligen PIN sperrst du einzelne Notizen und Messwert-Tracker. Der Rest der App bleibt offen.
+        Die PIN ist ein Sichtschutz, keine Verschlüsselung.
+      </p>
+      <dl class="h-zahlen"><div><dt>Gesperrte Notizen</dt><dd>${gesperrt}</dd></div></dl>
+      <ul class="gruppe">
+        ${pin.istGesetzt() ? html`
+          <${Zeile} icon="lock" name="PIN ändern" onClick=${() => setFenster('aendern')} />
+          <${Zeile} icon="key-round" name="PIN vergessen" info="Mit dem Backup-Passwort zurücksetzen" onClick=${() => setFenster('vergessen')} />
+        ` : html`<${Zeile} icon="lock" name="PIN festlegen" onClick=${() => setFenster('einrichten')} />`}
+      </ul>
+      ${fenster && html`<${PinBlatt} key=${fenster} modus=${fenster} onSchliessen=${() => setFenster(null)} />`}
+    </section>
+  `;
+}
+
+function Version() {
+  const [, setZaehler] = useState(0);
+  const [sucht, setSucht] = useState(false);
+  useEffect(() => abonniereUpdate(() => setZaehler((n) => n + 1)), []);
+
+  const suche = async () => {
     setSucht(true);
     const lief = await sucheUpdate();
     // Kurz warten: eine gefundene Version braucht einen Moment, bis sie bereitliegt.
@@ -55,138 +134,43 @@ export function Einstellungen() {
   };
 
   return html`
-    <div class="seite">
-      <section class="abschnitt">
-        <h2>Schrift</h2>
-        <div class="schrift-wahl" role="radiogroup" aria-label="Schrift">
-          ${SCHRIFTEN.map((s) => html`
-            <button type="button" role="radio" aria-checked=${schrift === s.wert}
-              class=${`schrift-karte ${schrift === s.wert ? 'aktiv' : ''}`}
-              style=${`font-family:'${s.name}', var(--ersatz)`}
-              onClick=${() => store.setzeEinstellung('schrift', s.wert)}>
-              <span class="schrift-probe">${s.name}</span>
-              <span class="schrift-name">${s.text}</span>
-            </button>
-          `)}
-        </div>
-        <p class="text-leise">Tippe eine Schrift an, sie gilt sofort in der ganzen App.</p>
-      </section>
+    <section class="abschnitt e-karte">
+      <div class="abschnitt-kopf"><h2>Version</h2><span>${APP_VERSION}</span></div>
+      <dl class="h-zahlen"><div><dt>Etappe</dt><dd>${ETAPPE}: ${ETAPPE_NAME}</dd></div></dl>
+      ${updateBereit() ? html`
+        <button class="knopf" type="button" onClick=${uebernimmUpdate}><${Icon} name="rotate-ccw" groesse=${20} /> Neue Version übernehmen</button>
+      ` : html`
+        <ul class="gruppe">
+          <${Zeile} icon="rotate-ccw" name=${sucht ? 'Suche läuft …' : 'Nach neuer Version suchen'} disabled=${sucht} onClick=${suche} />
+        </ul>
+      `}
+    </section>
+  `;
+}
 
-      <section class="abschnitt">
-        <h2>Backup</h2>
-        <dl class="werte">
-          <div>
-            <dt>Letztes Backup</dt>
-            <dd>${status.letztesAm ? `${datumMitZeit(status.letztesAm)} (${vorTagen(status.tage)})` : 'Noch keines'}</dd>
-          </div>
-          <div>
-            <dt>Erinnerung</dt>
-            <dd>${status.eingerichtet ? `Alle ${ERINNERUNG_TAGE} Tage im Tagesbereich` : 'Nach dem Einrichten'}</dd>
-          </div>
-        </dl>
-        <div class="knopf-stapel">
-          ${status.eingerichtet ? html`
-            <button class="knopf breit" type="button" onClick=${() => oeffneBackup('erstellen')}>
-              <${Icon} name="shield-check" /> Backup erstellen
-            </button>
-            <button class="knopf breit leise" type="button" onClick=${() => oeffneBackup('passwort-aendern')}>
-              <${Icon} name="key-round" /> Backup-Passwort ändern
-            </button>
-          ` : html`
-            <button class="knopf breit" type="button" onClick=${() => oeffneBackup('einrichten')}>
-              <${Icon} name="shield-check" /> Backup einrichten
-            </button>
-          `}
-          <button class="knopf breit leise" type="button" onClick=${() => oeffneBackup('wiederherstellen')}>
-            <${Icon} name="upload" /> Backup wiederherstellen
-          </button>
-        </div>
-      </section>
-
-      <section class="abschnitt">
-        <h2>PIN für Notizen</h2>
-        <p class="text-leise">
-          Mit der vierstelligen PIN sperrst du einzelne Notizen und Messwert-Tracker. Der Rest der App bleibt offen.
-          Die PIN ist ein Sichtschutz, keine Verschlüsselung.
+function Speicher() {
+  const [dauerhaft, setDauerhaft] = useState(null);
+  useEffect(() => {
+    if (navigator.storage && navigator.storage.persisted) {
+      navigator.storage.persisted().then(setDauerhaft).catch(() => setDauerhaft(null));
+    }
+  }, []);
+  const anzahl = store.alleDatensaetze().filter((d) => !d.geloeschtAm).length;
+  return html`
+    <section class="abschnitt e-karte">
+      <div class="abschnitt-kopf"><h2>Speicher</h2></div>
+      <dl class="h-zahlen">
+        <div><dt>Ort der Daten</dt><dd>Nur auf diesem Gerät</dd></div>
+        <div><dt>Gespeicherte Einträge</dt><dd>${anzahl.toLocaleString('de-DE')}</dd></div>
+        <div><dt>Als App installiert</dt><dd>${istInstalliert() ? 'Ja' : 'Nein, läuft im Browser-Tab'}</dd></div>
+        <div><dt>Dauerhafter Speicher</dt><dd>${dauerhaft === true ? 'Vom Browser zugesagt' : dauerhaft === false ? 'Nicht zugesagt' : 'Unbekannt'}</dd></div>
+        <div><dt>Offline nutzbar</dt><dd>${offlineUnterstuetzt() ? 'Ja' : 'Von diesem Browser nicht unterstützt'}</dd></div>
+      </dl>
+      ${dauerhaft === false && html`
+        <p class="karten-hinweis">
+          Ohne Zusage kann der Browser Daten bei sehr knappem Speicher entfernen. Das wöchentliche Backup schützt dich davor.
         </p>
-        <dl class="werte">
-          <div>
-            <dt>PIN</dt>
-            <dd>${pin.istGesetzt() ? 'Festgelegt' : 'Noch keine'}</dd>
-          </div>
-          <div>
-            <dt>Gesperrte Notizen</dt>
-            <dd>${store.liste('notiz').filter((n) => n.gesperrt).length}</dd>
-          </div>
-        </dl>
-        <div class="knopf-stapel">
-          ${pin.istGesetzt() ? html`
-            <button class="knopf breit leise" type="button" onClick=${() => setPinFenster('aendern')}>
-              <${Icon} name="lock" /> PIN ändern
-            </button>
-            <button class="knopf breit leise" type="button" onClick=${() => setPinFenster('vergessen')}>
-              <${Icon} name="key-round" /> PIN vergessen: mit Backup-Passwort zurücksetzen
-            </button>
-          ` : html`
-            <button class="knopf breit leise" type="button" onClick=${() => setPinFenster('einrichten')}>
-              <${Icon} name="lock" /> PIN festlegen
-            </button>
-          `}
-        </div>
-        ${pinFenster && html`<${PinBlatt} key=${pinFenster} modus=${pinFenster} onSchliessen=${() => setPinFenster(null)} />`}
-      </section>
-
-      <section class="abschnitt">
-        <h2>Speicher</h2>
-        <dl class="werte">
-          <div>
-            <dt>Ort der Daten</dt>
-            <dd>Nur auf diesem Gerät</dd>
-          </div>
-          <div>
-            <dt>Gespeicherte Einträge</dt>
-            <dd>${anzahl}</dd>
-          </div>
-          <div>
-            <dt>Als App installiert</dt>
-            <dd>${istInstalliert() ? 'Ja' : 'Nein, läuft im Browser-Tab'}</dd>
-          </div>
-          <div>
-            <dt>Dauerhafter Speicher</dt>
-            <dd>${dauerhaft === true ? 'Vom Browser zugesagt' : dauerhaft === false ? 'Nicht zugesagt' : 'Unbekannt'}</dd>
-          </div>
-          <div>
-            <dt>Offline nutzbar</dt>
-            <dd>${offlineUnterstuetzt() ? 'Ja' : 'Von diesem Browser nicht unterstützt'}</dd>
-          </div>
-        </dl>
-        ${dauerhaft === false && html`
-          <p class="text-leise">
-            Ohne Zusage kann der Browser Daten bei sehr knappem Speicher entfernen. Das wöchentliche Backup schützt dich davor.
-          </p>
-        `}
-      </section>
-
-      <section class="abschnitt">
-        <h2>Version</h2>
-        <dl class="werte">
-          <div>
-            <dt>Stand</dt>
-            <dd>Etappe ${ETAPPE} (${ETAPPE_NAME}), Version ${APP_VERSION}</dd>
-          </div>
-        </dl>
-        <div class="knopf-stapel">
-          ${updateBereit() ? html`
-            <button class="knopf breit" type="button" onClick=${uebernimmUpdate}>
-              <${Icon} name="rotate-ccw" /> Neue Version übernehmen
-            </button>
-          ` : html`
-            <button class="knopf breit leise" type="button" disabled=${sucht} onClick=${sucheNachUpdate}>
-              <${Icon} name="rotate-ccw" /> ${sucht ? 'Suche läuft …' : 'Nach neuer Version suchen'}
-            </button>
-          `}
-        </div>
-      </section>
-    </div>
+      `}
+    </section>
   `;
 }

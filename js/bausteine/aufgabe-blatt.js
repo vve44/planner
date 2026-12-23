@@ -3,7 +3,7 @@
 // darunter aufklappbar die übrigen Angaben.
 
 import { html, useState, useEffect, useRef } from '../../bibliothek/preact-htm.js';
-import { Blatt, melde, waehle } from './fenster.js';
+import { Blatt, melde } from './fenster.js';
 import { Icon } from './icon.js';
 import { loescheAufgabe } from './loeschen.js';
 import { IconWahl } from './icon-wahl.js';

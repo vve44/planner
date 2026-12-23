@@ -68,7 +68,7 @@ html[data-schrift='montserrat'] { --schrift: 'Montserrat', var(--ersatz); }
 
 /* Grund der Seite. Vom Home-Bildschirm aus zeichnet das iPhone die App nicht bis ganz nach
    unten, der Streifen darunter zeigt diesen Hintergrund. Er hat deshalb die Farbe der Seiten,
-   so entsteht unten keine Kante. Dieselbe Farbe liegt hinter Menü- und Titelzeile.
+   so entsteht unten keine Kante. Dieselbe Farbe liegt hinter der Menüleiste.
    (10.1.0 hatte je Seite eine eigene Farbe, seit 10.2.0 ist sie überall gleich.) */
 html {
   height: 100%;
@@ -127,18 +127,16 @@ strong { font-weight: 500; }
    und iOS färbt die Statusleiste in der Farbe der Seite. */
 .status-band { flex: none; height: var(--oben-sicher); background: #000; }
 
-/* Kopf: Menüleiste und Titelzeile im Dashboard-Look (seit 10.1.0), auf dem Grund der Seite.
+/* Kopf: Menüleiste im Dashboard-Look (seit 10.1.0), auf dem Grund der Seite. Eine Titelzeile gibt es seit 10.9.0 nicht mehr.
    Die Farben sind fest, sie hängen nicht von der Farbwelt der Seite ab. */
 .kopf {
   flex: none;
   position: relative; /* Schatten der Menüleiste liegt über dem Inhalt */
   z-index: 3;
-  padding: max(10px, var(--oben-verlauf)) 14px 0;
+  padding: max(10px, var(--oben-verlauf)) 14px 8px; /* unten Luft, damit der Schatten der Menüleiste nicht abgeschnitten wird */
   background: var(--grund);
   color: #1c1c1e;
 }
-/* Tab „Heute“ ohne Titelzeile: etwas Luft unter der Menüleiste, damit ihr Schatten nicht abgeschnitten wird */
-.kopf.ohne-titel { padding-bottom: 8px; }
 
 /* Menüleiste: weiße Leiste mit vier Pillen, der aktive Tab ist schwarz */
 .menue {
@@ -166,8 +164,7 @@ strong { font-weight: 500; }
 .menue-pille:active { background: #f2f2f4; }
 .menue-pille.aktiv { background: #1c1c1e; color: #ffffff; }
 
-/* Titelzeile (nicht im Tab „Heute“): runder Zurück-Knopf und Titel */
-.kopf-zeile { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 4px 2px; }
+/* Runder Knopf links (Zurück) und rechts (Mehr) neben dem Titel einer Seite */
 .kopf-zurueck {
   flex: none;
   width: 36px;
@@ -180,16 +177,6 @@ strong { font-weight: 500; }
   box-shadow: 0 1px 2px rgba(20, 20, 28, 0.04), 0 6px 20px rgba(20, 20, 28, 0.06);
 }
 .kopf-zurueck:active { background: #f2f2f4; }
-.kopf-text { flex: 1; min-width: 0; }
-.kopf-text h1 {
-  font-size: 24px;
-  font-weight: 600;
-  line-height: 1.2;
-  letter-spacing: -0.01em;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
 /* Inhalt */
 /* Seiten scrollen nur senkrecht. Was seitlich scrollt (Kalender, Board), hat einen eigenen Bereich. */
@@ -231,16 +218,6 @@ strong { font-weight: 500; }
 .abschnitt-kopf span { font-size: 14px; color: var(--tinte-blass); }
 .text-leise { color: var(--tinte-leise); font-size: 15px; }
 .fehlertext { color: var(--gefahr); font-size: 15px; }
-
-.etikett {
-  flex: none;
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: var(--zart);
-  font-size: 12.5px;
-  color: var(--tinte-leise);
-  white-space: nowrap;
-}
 
 /* ---------- Karten ---------- */
 
@@ -491,7 +468,7 @@ strong { font-weight: 500; }
 .zeile-text span { font-size: 13.5px; color: var(--tinte-leise); }
 .zeile-zahl { flex: none; font-size: 15px; color: var(--tinte-leise); }
 .zeile-pfeil { flex: none; color: var(--tinte-blass); }
-.zeile-knoepfe { display: flex; padding-right: 4px; }
+.zeile > .knopf-rund { margin-right: 4px; } /* Löschen, Wiederherstellen */
 
 .listen-icon {
   flex: none;
@@ -513,8 +490,6 @@ strong { font-weight: 500; }
   color: #fff;
 }
 .farb-marke.gross { width: 52px; height: 52px; }
-
-.leiste { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin: -8px 0 -12px; padding: 0 2px; }
 
 /* Schnelle Eingabe (Tagesroutinen, Mengen) */
 .schnell-eingabe { display: flex; gap: 8px; }
@@ -561,30 +536,6 @@ strong { font-weight: 500; }
   margin-bottom: 4px;
 }
 .leer .knopf { margin-top: 8px; }
-.punkt-liste { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; color: var(--tinte-leise); font-size: 15.5px; }
-.punkt-liste li { position: relative; padding-left: 18px; }
-.punkt-liste li::before {
-  content: '';
-  position: absolute;
-  left: 2px;
-  top: 0.62em;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--zart-3);
-}
-
-.spaeter-liste { display: flex; flex-wrap: wrap; gap: 8px; }
-.spaeter-liste li {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 7px 12px;
-  border-radius: 999px;
-  border: 1px dashed var(--zart-2);
-  font-size: 14px;
-  color: var(--tinte-leise);
-}
 
 /* ---------- Formulare ---------- */
 
@@ -675,21 +626,19 @@ input[type='date'].feld::-webkit-date-and-time-value { text-align: left; }
 .datei-karte strong { overflow-wrap: anywhere; }
 .datei-karte span { font-size: 14px; color: var(--tinte-leise); }
 
-.vorschau-liste li, .werte > div {
+.vorschau-liste li {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
   gap: 16px;
   padding: 12px 14px;
 }
-.vorschau-liste li + li, .werte > div + div { border-top: 1px solid var(--linie); }
-.vorschau-liste, .werte {
+.vorschau-liste li + li { border-top: 1px solid var(--linie); }
+.vorschau-liste {
   background: var(--flaeche);
   border-radius: var(--rund);
   box-shadow: var(--schatten);
 }
-.werte dt { flex: none; color: var(--tinte-leise); font-size: 15px; }
-.werte dd { text-align: right; font-size: 15px; }
 
 /* ---------- Blatt (Fenster von unten) ---------- */
 
@@ -830,23 +779,6 @@ input[type='date'].feld::-webkit-date-and-time-value { text-align: left; }
 .routine-zeile.erledigt .routine-name .icon { color: var(--tinte-blass); }
 .abschnitt-kopf .knopf-text { min-height: 32px; font-size: 14.5px; }
 .abschnitt-kopf .kopf-rechts { display: flex; align-items: baseline; gap: 12px; }
-
-/* Schriftauswahl in den Einstellungen */
-.schrift-wahl { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
-.schrift-karte {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 12px 14px;
-  text-align: left;
-  background: var(--flaeche);
-  border-radius: var(--rund-klein);
-  box-shadow: var(--schatten-klein);
-}
-.schrift-karte.aktiv { box-shadow: 0 0 0 2px var(--akzent); }
-.schrift-probe { font-size: 21px; line-height: 1.2; }
-.schrift-name { font-size: 13.5px; color: var(--tinte-leise); }
 
 /* ==========================================================================
    Kalender (ab Etappe 4)
@@ -1549,20 +1481,6 @@ div.aufgabe-haupt { cursor: default; }
 .ep-balken { display: block; height: 6px; border-radius: 3px; background: var(--zart-2); overflow: hidden; }
 .ep-balken i { display: block; height: 100%; border-radius: 3px; background: var(--gold); transition: width 0.25s ease; }
 
-/* Seite „Garten“ */
-.garten-karte { padding: 12px; }
-.garten-bild svg { display: block; width: 100%; height: auto; border-radius: 14px; }
-.garten-stand { padding: 14px 6px 6px; }
-.garten-kopf { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.garten-kopf strong { font-size: 24px; font-weight: 500; line-height: 1.2; }
-.garten-kopf span { font-size: 14px; color: var(--tinte-leise); }
-.garten-stand p { margin: 2px 0 12px; font-size: 15px; color: var(--tinte-leise); }
-.garten-stand .ep-balken { height: 8px; border-radius: 4px; }
-.garten-hinweis { padding: 0 4px; font-size: 14.5px; }
-.abschnitt .garten-hinweis { margin-top: 10px; }
-.ep-liste dt { color: var(--tinte); }
-.ep-liste dd, .werte dd.ep { color: var(--gold); font-weight: 500; }
-
 /* ---------- Langes Drücken (ab 9.2.0) ---------- */
 
 /* Einträge mit Menü: kein Markieren von Text und kein Vorschaufenster von iOS beim langen Drücken */
@@ -1605,27 +1523,20 @@ li.lang-druck, li.lang-druck > .zeile-haupt, li.lang-druck .aufgabe-zeile, li.la
 /* Kommende Tage: Häkchen nur zur Ansicht */
 .haken:disabled { opacity: 0.4; }
 
-/* Blatt „Ansicht anpassen“ */
-.anpassen-liste { overflow: visible; }
-.anpassen-zeile {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 56px;
-  padding-right: 12px;
-  background: var(--flaeche);
-  transition: transform 0.18s ease;
-}
-.anpassen-liste > li:first-child { border-radius: var(--rund) var(--rund) 0 0; }
-.anpassen-liste > li:last-child { border-radius: 0 0 var(--rund) var(--rund); }
-.anpassen-zeile.gezogen {
+/* Liste zum Sortieren (bausteine/sortieren.js): Ansicht anpassen, Tagesroutinen, Kategorien */
+.sortier-liste { overflow: visible; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.sortier-liste > li { background: var(--flaeche); }
+.sortier-liste.zieht > li { transition: transform 0.18s ease; } /* nur beim Ziehen, danach gleiten die Zeilen selbst an ihren Platz */
+.sortier-liste > li:first-child { border-radius: var(--rund) var(--rund) 0 0; }
+.sortier-liste > li:last-child { border-radius: 0 0 var(--rund) var(--rund); }
+.sortier-zeile { position: relative; display: flex; align-items: center; gap: 4px; min-height: 56px; padding-right: 12px; }
+.sortier-liste.zieht > .sortier-zeile.gezogen {
   z-index: 2;
   transition: none;
   border-radius: 12px;
   box-shadow: 0 6px 18px rgba(20, 20, 28, 0.16);
 }
-.anpassen-zeile .griff {
+.sortier-zeile .griff {
   flex: none;
   width: 46px;
   height: 56px;
@@ -1635,12 +1546,15 @@ li.lang-druck, li.lang-druck > .zeile-haupt, li.lang-druck .aufgabe-zeile, li.la
   touch-action: none;
   cursor: grab;
 }
-.anpassen-liste.zieht .griff { cursor: grabbing; }
-.anpassen-name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; color: var(--tinte-leise); }
-.anpassen-name > span { display: flex; flex-direction: column; min-width: 0; }
-.anpassen-name strong { font-size: 16px; font-weight: 500; color: var(--tinte); }
-.anpassen-name small { font-size: 13px; color: var(--tinte-blass); }
-.anpassen-zeile.aus .anpassen-name strong { color: var(--tinte-blass); }
+.sortier-liste.zieht .griff { cursor: grabbing; }
+.sortier-name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; color: var(--tinte-leise); }
+.sortier-name > span:last-child { display: flex; flex-direction: column; min-width: 0; }
+.sortier-name strong { font-size: 16px; font-weight: 500; line-height: 1.3; color: var(--tinte); overflow-wrap: anywhere; }
+.sortier-name small { font-size: 13px; color: var(--tinte-blass); }
+.sortier-zeile.aus .sortier-name strong { color: var(--tinte-blass); }
+/* Zwischenüberschrift: steht fest, Einträge lassen sich darüber hinweg ziehen */
+.sortier-titel { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 10px 16px 4px 18px; font-size: 14px; font-weight: 600; color: var(--tinte-leise); }
+.sortier-titel + .sortier-zeile { border-top-color: transparent; }
 
 /* ==========================================================================
    Tab „Heute“ im Dashboard-Look (ab 10.0.0)
@@ -1808,6 +1722,9 @@ li.lang-druck, li.lang-druck > .zeile-haupt, li.lang-druck .aufgabe-zeile, li.la
 
 .seite.karten { padding: 4px 14px calc(var(--unten-sicher) + 36px); gap: 14px; }
 .seite-text { padding: 0 4px; }
+/* Erklärender Text unter den Karten und in einer Karte */
+.karten-text { padding: 0 6px; font-size: 13.5px; line-height: 1.45; color: var(--tinte-leise); }
+.karten-hinweis { padding: 0 14px 12px; font-size: 14px; line-height: 1.45; color: var(--tinte-leise); }
 
 .karten > .abschnitt { gap: 0; padding: 4px 4px 6px; border-radius: 22px; background: var(--flaeche); box-shadow: var(--schatten); }
 .karten > .abschnitt > .abschnitt-kopf { align-items: center; min-height: 50px; padding: 6px 8px 2px 14px; }
@@ -2300,4 +2217,102 @@ li.lang-druck, li.lang-druck > .zeile-haupt, li.lang-druck .aufgabe-zeile, li.la
 .y-einstellungen .zeile-text strong { font-size: 16px; }
 .karten > .y-einstellungen > .gruppe > .zeile + .zeile { background-position: 14px 0; background-size: calc(100% - 28px) 1px; }
 .y-einstellungen .zeile-zahl { font-variant-numeric: tabular-nums; }
-.y-hinweis { padding: 0 6px; font-size: 13.5px; line-height: 1.45; color: var(--tinte-leise); }
+
+/* ==========================================================================
+   Tagesroutinen, Routinen, Aufgabenpools, Garten, Kategorien, Papierkorb und
+   Einstellungen im Dashboard-Look (ab 10.9.0)
+   ========================================================================== */
+
+.karten .abschnitt-kopf .mittel { color: var(--orange); font-weight: 500; }
+.r-kachel strong, .p-kachel strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; hyphens: auto; -webkit-hyphens: auto; }
+
+/* ---------- Tagesroutinen ---------- */
+
+.abschnitt-kopf h2 > .farb-tupfer { display: inline-block; width: 10px; height: 10px; margin-right: 9px; vertical-align: 1.5px; }
+button.routine-name { min-height: 48px; text-align: left; }
+/* Gestricheltes Feld „+ Tagesroutine“. Angetippt wird es zur Eingabezeile. */
+.neu-zeile { display: flex; align-items: center; gap: 8px; padding: 6px 8px; }
+.neu-zeile input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 14px;
+  border: 1.5px dashed var(--strich);
+  border-radius: 14px;
+  background: transparent;
+  -webkit-appearance: none;
+  appearance: none;
+  font-size: 16px; /* kleiner würde das iPhone beim Antippen hineinzoomen */
+  text-align: center;
+}
+.neu-zeile input::placeholder { color: var(--tinte-leise); opacity: 1; }
+.neu-zeile input:focus { outline: none; }
+.neu-zeile button { display: none; }
+.neu-zeile.aktiv input { border: 1.5px solid var(--akzent); text-align: left; }
+.neu-zeile.aktiv input::placeholder { color: var(--tinte-blass); }
+.neu-zeile.aktiv button { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: var(--akzent); color: #fff; }
+/* Zwischenüberschrift im Tab „Heute“: Punkt über den Haken, Text über den Namen */
+.d-zeit { display: flex; align-items: center; gap: 17px; padding: 8px 16px 0 21.5px; font-size: 13.5px; font-weight: 500; line-height: 1.3; color: var(--tinte-leise); }
+.d-zeit span { margin-left: auto; font-weight: 400; font-variant-numeric: tabular-nums; }
+.gruppe + .d-zeit { margin-top: 6px; }
+
+/* ---------- Routinen ---------- */
+
+.r-kachel { padding: 0 0 10px; }
+.r-kachel:active { background: var(--flaeche); }
+.r-kachel:has(.r-haupt:active) { background: var(--zart); }
+.r-haupt { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 13px 14px 0; border-radius: 22px; text-align: left; }
+.r-dauer { font-size: 13px; color: var(--tinte-leise); }
+.r-kachel .l-kachel-vorschau { flex: 1; } /* die Liste beginnt oben, „Einplanen“ steht immer unten */
+.r-kachel > .zeilen-knopf { align-self: stretch; margin: 11px 10px 0; }
+
+/* ---------- Aufgabenpools ---------- */
+
+.p-dran { font-size: 13.5px; font-weight: 600; color: var(--orange); }
+.p-paar { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.p-paar > small { flex: none; font-size: 12.5px; color: var(--tinte-leise); font-variant-numeric: tabular-nums; }
+.p-paar > .mittel { color: var(--orange); }
+.p-paar > .warnung { color: var(--gefahr); }
+.p-eintrag { padding-right: 8px; }
+.p-eintrag .p-paar > small { font-size: 13.5px; }
+.p-eintrag .aufgabe-titel { min-width: 0; }
+/* Balken: wie viel vom Abstand schon vorbei ist */
+.p-balken { display: block; height: 4px; margin: 5px 0 2px; border-radius: 2px; background: var(--zart-2); overflow: hidden; }
+.p-balken i { display: block; height: 100%; border-radius: 2px; background: var(--gold); }
+.p-balken.mittel i { background: #dfa963; }
+.p-balken.warnung i { background: #d08a80; }
+
+/* ---------- Garten ---------- */
+
+.karten > .g-karte { padding: 9px 9px 14px; }
+.g-bild svg { display: block; width: 100%; height: auto; border-radius: 15px; }
+.g-karte > .g-level { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 13px 8px 8px; font-size: 14.5px; font-variant-numeric: tabular-nums; }
+.g-level strong { font-size: 24px; font-weight: 600; line-height: 1.2; letter-spacing: -0.02em; color: var(--tinte); }
+.g-karte > .ep-balken { height: 8px; margin: 0 8px; border-radius: 4px; }
+.g-karte > p { padding: 10px 8px 0; font-size: 14px; line-height: 1.45; color: var(--tinte-leise); }
+/* Sieben Balken, der gewählte Tag ist grün */
+.g-woche { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); padding: 0 8px 6px; }
+.g-woche button { height: 134px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; padding: 4px 4px 6px; border-radius: 14px; font-size: 13px; color: var(--tinte-leise); font-variant-numeric: tabular-nums; }
+.g-woche b { font-size: 12.5px; font-weight: 500; line-height: 1; }
+.g-woche i { width: 100%; max-width: 30px; border-radius: 8px; background: var(--zart-2); transition: background-color 0.15s ease; }
+.g-woche span { line-height: 1.2; }
+.g-woche .aktiv { font-weight: 600; color: var(--tinte); }
+.g-woche .aktiv b { font-weight: 600; }
+.g-woche .aktiv i { background: var(--gold); }
+.g-tag dt { color: var(--tinte); }
+.g-tag dd { color: #5f8a63; }
+
+/* ---------- Einstellungen ---------- */
+
+.e-karte .h-zahlen dt { flex: none; }
+.e-karte .h-zahlen dd { flex: 0 1 auto; text-align: right; }
+.e-karte > .knopf { min-height: 46px; margin: 2px 10px 8px; }
+.karten > .e-karte > .gruppe > .zeile + .zeile { background-position: 56px 0; background-size: calc(100% - 68px) 1px; }
+.e-karte .zeile-haupt { min-height: 50px; padding: 6px 10px 6px 12px; }
+.e-karte .zeile-text strong { font-size: 16px; }
+.e-schriften { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 2px 10px 8px; }
+.e-schriften button { min-width: 0; display: flex; flex-direction: column; gap: 1px; padding: 11px 13px 12px; border-radius: 16px; background: var(--zart); text-align: left; }
+.e-schriften strong { font-size: 19px; font-weight: 500; line-height: 1.25; }
+.e-schriften span { font-size: 12.5px; line-height: 1.35; color: var(--tinte-leise); }
+.e-schriften .aktiv { background: var(--akzent); color: #fff; }
+.e-schriften .aktiv span { color: rgba(255, 255, 255, 0.72); }

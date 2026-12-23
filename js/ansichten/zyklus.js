@@ -100,7 +100,7 @@ export function Zyklus({ zurueck }) {
       `}
 
       <${Einstellungen} onLaenge=${() => setFenster('laenge')} onTexte=${() => setFenster('texte')} />
-      <p class="y-hinweis">${HINWEIS}</p>
+      <p class="karten-text">${HINWEIS}</p>
 
       ${fenster && fenster !== 'laenge' && fenster !== 'texte' && html`<${PeriodeBlatt} offen=${fenster} onSchliessen=${zu} />`}
       ${fenster === 'laenge' && html`<${LaengeBlatt} onSchliessen=${zu} />`}

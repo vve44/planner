@@ -6,7 +6,7 @@
 //     modus: 'abErledigung' | 'fest', zuletztErledigtAm, naechsteFaelligkeit }
 
 import * as store from './store.js';
-import { heute, plusTage, wochentagNr } from './hilfen.js';
+import { heute, plusTage, plusMonate, tageZwischen, tagLesbar, wochentagNr } from './hilfen.js';
 import { naechstesPlandatum, beschreibeRegel } from './regeln.js';
 
 // ---------- Pools ----------
@@ -63,9 +63,36 @@ function regelVon(eintrag) {
   return { art: 'intervall', n: eintrag.intervall.n, einheit: eintrag.intervall.einheit };
 }
 
-// "Alle 2 Wochen, ab Erledigung"
+// "Alle 2 Wochen". Den Rhythmus nennt die Seite nur, wenn er vom Üblichen (ab Erledigung) abweicht.
 export function abstandText(eintrag) {
-  return beschreibeRegel(regelVon(eintrag), eintrag.modus);
+  return beschreibeRegel(regelVon(eintrag));
+}
+
+// Wann ein Eintrag dran ist, in Kurzform: "seit 2 Tagen", "heute", "morgen", "in 5 Tagen", ab zwei Wochen das Datum.
+export function wannText(eintrag, tag = heute()) {
+  const tage = tageZwischen(tag, eintrag.naechsteFaelligkeit);
+  if (tage < 0) return tage === -1 ? 'seit gestern' : `seit ${-tage} Tagen`;
+  if (tage === 0) return 'heute';
+  if (tage === 1) return 'morgen';
+  return tage < 14 ? `in ${tage} Tagen` : tagLesbar(eintrag.naechsteFaelligkeit);
+}
+
+// 'spaet' (der Tag ist vorbei), 'dran' (wird vorgeschlagen) oder 'spaeter'
+export function lage(eintrag, tag = heute()) {
+  if (eintrag.naechsteFaelligkeit < tag) return 'spaet';
+  return stehtAn(eintrag, tag) ? 'dran' : 'spaeter';
+}
+
+// Wie viel vom Abstand schon vorbei ist, von 0 bis 1. Gezählt wird ab dem letzten Abhaken,
+// im festen Rhythmus und vor dem ersten Mal ab einem Abstand vor dem nächsten Termin.
+export function anteilVorbei(eintrag, tag = heute()) {
+  const { n, einheit } = eintrag.intervall;
+  const ende = eintrag.naechsteFaelligkeit;
+  const vorher = einheit === 'monate' ? plusMonate(ende, -n) : plusTage(ende, einheit === 'wochen' ? -7 * n : -n);
+  const beginn = eintrag.modus !== 'fest' && eintrag.zuletztErledigtAm ? eintrag.zuletztErledigtAm : vorher;
+  const ganz = tageZwischen(beginn, ende);
+  if (ganz <= 0) return 1;
+  return Math.max(0, Math.min(1, tageZwischen(beginn, tag) / ganz));
 }
 
 // Ab welchem Tag ein Eintrag als Vorschlag erscheint: ab Montag der Woche, in der

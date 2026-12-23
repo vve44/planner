@@ -10,11 +10,13 @@
 // in der Reihenfolge, die die Nutzerin gewählt hat. Sie lassen sich ausblenden (heute-layout.js).
 // Langes Drücken auf die Überschrift eines Bereichs öffnet sein Menü, unten auf der Seite steht „Ansicht anpassen“.
 
-import { html, useState, useRef, useEffect } from '../../bibliothek/preact-htm.js';
+import { html, useState, useEffect } from '../../bibliothek/preact-htm.js';
 import { Icon } from '../bausteine/icon.js';
 import { Blatt, melde, waehle, oeffneBlatt } from '../bausteine/fenster.js';
 import { AufgabenGruppe } from '../bausteine/aufgabe-zeile.js';
-import { Angaben } from '../bausteine/karten-teile.js';
+import { RoutineZeile } from '../bausteine/routine-zeile.js';
+import { SortierListe } from '../bausteine/sortieren.js';
+import { Angaben, Tupfer } from '../bausteine/karten-teile.js';
 import { oeffneAufgabe } from '../bausteine/aufgabe-blatt.js';
 import { oeffneBackup } from '../bausteine/backup-dialoge.js';
 import { registriere } from '../bausteine/lang-druck.js';
@@ -285,106 +287,63 @@ registriere('bereich', { menue: bereichMenue });
 // Blatt „Ansicht anpassen“: Reihenfolge per Griff ziehen, Bereiche ein- und ausblenden.
 function AnpassenBlatt({ tag, onSchliessen }) {
   useDaten();
+  // Der Stand vor dem Zurücksetzen, solange danach nichts mehr geändert wurde. Eine Meldung mit „Rückgängig“
+  // läge hinter diesem Blatt. Sie kommt deshalb erst beim Schließen, bis dahin gibt es den Knopf im Blatt.
+  const [davor, setDavor] = useState(null);
   const istHeute = tag === heute();
-  const reihe = layout.reihenfolge();
-  const liste = useRef(null);
-  const zugRef = useRef(null);
-  const [zug, setZug] = useState(null);
-
-  const ziehStart = (e, id) => {
-    if (e.button !== undefined && e.button !== 0) return;
-    e.preventDefault();
-    const zeilen = [...liste.current.querySelectorAll('[data-zeile]')];
-    const rahmen = zeilen.map((z) => z.getBoundingClientRect());
-    const von = reihe.indexOf(id);
-    const y0 = e.clientY;
-    const hoehe = rahmen[von].height;
-    const neu = { id, von, ziel: von, dy: 0, hoehe };
-    zugRef.current = neu;
-    setZug(neu);
-    const bewege = (ev) => {
-      const dy = Math.max(rahmen[0].top - rahmen[von].top, Math.min(rahmen[rahmen.length - 1].top - rahmen[von].top, ev.clientY - y0));
-      const mitte = rahmen[von].top + hoehe / 2 + dy;
-      // Neuer Platz: so viele andere Zeilen, wie oberhalb der Mitte der gezogenen Zeile liegen
-      // (2 Pixel Spielraum: Die Zeilen sind wegen der Trennlinien nicht ganz gleich hoch.)
-      const ziel = rahmen.filter((r, j) => j !== von && r.top + r.height / 2 < mitte - 2).length;
-      zugRef.current = { ...zugRef.current, dy, ziel };
-      setZug(zugRef.current);
-    };
-    const ende = () => {
-      window.removeEventListener('pointermove', bewege);
-      window.removeEventListener('pointerup', ende);
-      window.removeEventListener('pointercancel', ende);
-      const z = zugRef.current;
-      zugRef.current = null;
-      setZug(null);
-      if (z && z.ziel !== z.von) {
-        const ordnung = reihe.filter((x) => x !== z.id);
-        ordnung.splice(z.ziel, 0, z.id);
-        layout.setzeReihenfolge(ordnung);
-      }
-    };
-    window.addEventListener('pointermove', bewege);
-    window.addEventListener('pointerup', ende);
-    window.addEventListener('pointercancel', ende);
-  };
-
-  // Verschiebung der übrigen Zeilen, während eine gezogen wird
-  const versatz = (j) => {
-    if (!zug) return 0;
-    if (j === zug.von) return zug.dy;
-    if (zug.ziel > zug.von && j > zug.von && j <= zug.ziel) return -zug.hoehe;
-    if (zug.ziel < zug.von && j >= zug.ziel && j < zug.von) return zug.hoehe;
-    return 0;
-  };
 
   const schalte = (id, an) => {
+    setDavor(null);
     if (an) layout.blendeEin(id, tag);
     else layout.blendeAus(id, null);
   };
 
-  const fuss = html`<button class="knopf breit" type="button" onClick=${onSchliessen}>Fertig</button>`;
+  const eintraege = layout.reihenfolge().map((id) => {
+    const b = layout.BEREICHE.find((x) => x.id === id);
+    const aus = layout.ausgeblendet(id, tag);
+    return {
+      id,
+      name: b.name,
+      klasse: aus ? 'aus' : '',
+      inhalt: html`
+        <${Icon} name=${b.icon} groesse=${18} />
+        <span>
+          <strong>${b.name}</strong>
+          ${aus === 'tag' && html`<small>${istHeute ? 'Nur heute ausgeblendet' : 'An diesem Tag ausgeblendet'}</small>`}
+          ${aus === 'dauerhaft' && html`<small>Ausgeblendet</small>`}
+        </span>
+      `,
+      rechts: html`
+        <button class="schalter" type="button" role="switch" aria-checked=${!aus} aria-label=${`${b.name} zeigen`}
+          onClick=${() => schalte(id, Boolean(aus))}>
+        </button>
+      `,
+    };
+  });
+
+  const schliesse = () => {
+    onSchliessen();
+    if (davor) melde('Ansicht zurückgesetzt', { aktion: 'Rückgängig', beiAktion: davor.zurueck });
+  };
+
+  const fuss = html`<button class="knopf breit" type="button" onClick=${schliesse}>Fertig</button>`;
 
   return html`
-    <${Blatt} titel="Ansicht anpassen" onSchliessen=${onSchliessen} fuss=${fuss}>
+    <${Blatt} titel="Ansicht anpassen" onSchliessen=${schliesse} fuss=${fuss}>
       <div class="formular">
         <p class="text-leise">
-          Halte den Griff links und ziehe einen Bereich an seinen Platz. Mit dem Schalter blendest du ihn aus,
-          bis du ihn wieder einschaltest. Der Kopf mit Fortschritt und Garten, die Wochenleiste und die Hinweise
-          zu Backup und Installation stehen immer oben.
+          Ziehe einen Bereich am Griff links an seinen Platz oder tippe den Griff an. Mit dem Schalter blendest du
+          ihn aus, bis du ihn wieder einschaltest. Der Kopf mit Fortschritt und Garten, die Wochenleiste und die
+          Hinweise zu Backup und Installation stehen immer oben.
         </p>
-        <ul class=${`gruppe anpassen-liste ${zug ? 'zieht' : ''}`} ref=${liste}>
-          ${reihe.map((id, j) => {
-            const b = layout.BEREICHE.find((x) => x.id === id);
-            const aus = layout.ausgeblendet(id, tag);
-            const gezogen = zug && zug.id === id;
-            return html`
-              <li key=${id} data-zeile=${id} class=${`anpassen-zeile ${aus ? 'aus' : ''} ${gezogen ? 'gezogen' : ''}`}
-                style=${`transform:translateY(${versatz(j)}px)`}>
-                <button class="griff" type="button" aria-label=${`${b.name} verschieben`} onPointerDown=${(e) => ziehStart(e, id)}>
-                  <${Icon} name="grip-vertical" groesse=${20} />
-                </button>
-                <span class="anpassen-name">
-                  <${Icon} name=${b.icon} groesse=${18} />
-                  <span>
-                    <strong>${b.name}</strong>
-                    ${aus === 'tag' && html`<small>${istHeute ? 'Nur heute ausgeblendet' : 'An diesem Tag ausgeblendet'}</small>`}
-                    ${aus === 'dauerhaft' && html`<small>Ausgeblendet</small>`}
-                  </span>
-                </span>
-                <button class="schalter" type="button" role="switch" aria-checked=${!aus} aria-label=${`${b.name} zeigen`}
-                  onClick=${() => schalte(id, Boolean(aus))}>
-                </button>
-              </li>
-            `;
-          })}
-        </ul>
-        ${!layout.istStandard() && html`
-          <button class="knopf leise breit" type="button" onClick=${() => {
-            const zurueck = layout.sichern();
-            layout.zuruecksetzen();
-            melde('Ansicht zurückgesetzt', { aktion: 'Rückgängig', beiAktion: zurueck });
-          }}>
+        <${SortierListe} eintraege=${eintraege} onOrdnung=${(ids) => { setDavor(null); layout.setzeReihenfolge(ids); }} />
+        ${davor && html`
+          <button class="knopf leise breit" type="button" onClick=${() => { davor.zurueck(); setDavor(null); }}>
+            <${Icon} name="undo-2" groesse=${18} /> Zurücksetzen rückgängig machen
+          </button>
+        `}
+        ${!davor && !layout.istStandard() && html`
+          <button class="knopf leise breit" type="button" onClick=${() => { setDavor({ zurueck: layout.sichern() }); layout.zuruecksetzen(); }}>
             <${Icon} name="rotate-ccw" groesse=${18} /> Ursprüngliche Ansicht wiederherstellen
           </button>
         `}
@@ -483,39 +442,29 @@ function Tagesroutinen({ tag, kommend = false, kopfLang }) {
   const gibtWelche = tagesroutinen.alle().length > 0;
   const liste = tagesroutinen.alleAm(tag);
   const erledigt = tagesroutinen.erledigteAm(tag);
-  const geschafft = liste.filter((r) => erledigt.has(r.id)).length;
+  const stand = (teil) => `${teil.filter((r) => erledigt.has(r.id)).length}/${teil.length}`;
+  // Zwischenüberschriften gibt es erst, wenn mindestens eine Tagesroutine morgens oder abends dran ist (seit 10.9.0).
+  const gruppen = tagesroutinen.nachZeit(liste).filter((g) => g.liste.length > 0);
+  const geteilt = gruppen.some((g) => g.wert !== 'jederzeit');
 
   return html`
     <section class="abschnitt">
       <div class="abschnitt-kopf" data-lang=${kopfLang}>
         <h2>Tagesroutinen</h2>
         <span class="kopf-rechts">
-          ${liste.length > 0 && html`<span>${geschafft}/${liste.length}</span>`}
+          ${liste.length > 0 && html`<span>${stand(liste)}</span>`}
           <button class="knopf-text" type="button" onClick=${() => geheZu('tagesroutinen')}>
             ${gibtWelche ? 'Bearbeiten' : 'Einrichten'}
           </button>
         </span>
       </div>
-      ${liste.length ? html`
-        <ul class="gruppe">
-          ${liste.map((r) => {
-            const fertig = erledigt.has(r.id);
-            return html`
-              <li key=${r.id} class=${`routine-zeile ${fertig ? 'erledigt' : ''}`} data-lang=${`tagesroutine:${r.id}`}>
-                <button class="haken" type="button" aria-pressed=${fertig} disabled=${kommend}
-                  aria-label=${fertig ? `${r.titel} wieder öffnen` : `${r.titel} abhaken`}
-                  onClick=${() => tagesroutinen.schalte(r.id, tag)}>
-                  <span class="haken-kreis">${fertig && html`<${Icon} name="check" groesse=${15} strich=${2.6} />`}</span>
-                </button>
-                <span class="routine-name">
-                  ${r.icon && html`<${Icon} name=${r.icon} groesse=${18} />`}
-                  ${r.titel}
-                </span>
-              </li>
-            `;
-          })}
+      ${gruppen.map((g) => html`
+        ${geteilt && html`<h3 class="d-zeit"><${Tupfer} kategorie=${g} />${g.name}<span>${stand(g.liste)}</span></h3>`}
+        <ul class="gruppe" key=${g.wert}>
+          ${g.liste.map((r) => html`<${RoutineZeile} key=${r.id} routine=${r} tag=${tag} fertig=${erledigt.has(r.id)} gesperrt=${kommend} />`)}
         </ul>
-      ` : html`
+      `)}
+      ${!liste.length && html`
         <div class="gruppe">
           <p class="leer-zeile">
             ${gibtWelche

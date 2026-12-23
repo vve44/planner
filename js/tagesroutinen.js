@@ -8,9 +8,47 @@ export function alle() {
   return store.liste('tagesroutine').sort((a, b) => a.reihenfolge - b.reihenfolge);
 }
 
-export function neu(titel, icon = null) {
+// Tageszeiten (seit 10.9.0). Was keine hat, zählt zu „Jederzeit“.
+export const ZEITEN = [
+  { wert: 'morgens', name: 'Morgens', farbe: '#d9a066' },
+  { wert: 'abends', name: 'Abends', farbe: '#b79ac8' },
+  { wert: 'jederzeit', name: 'Jederzeit', farbe: '#b4b5ba' },
+];
+
+export function zeitVon(routine) {
+  return ZEITEN.some((z) => z.wert === routine.zeit) ? routine.zeit : 'jederzeit';
+}
+
+// Teilt Tagesroutinen nach Tageszeit auf: ZEITEN, jeweils mit ihrer liste.
+export function nachZeit(liste) {
+  return ZEITEN.map((z) => ({ ...z, liste: liste.filter((r) => zeitVon(r) === z.wert) }));
+}
+
+function naechsterPlatz() {
   const letzte = alle().pop();
-  return store.anlegen('tagesroutine', { titel, icon, reihenfolge: letzte ? letzte.reihenfolge + 1 : 1 });
+  return letzte ? letzte.reihenfolge + 1 : 1;
+}
+
+export function neu(titel, { icon = null, zeit = 'jederzeit' } = {}) {
+  return store.anlegen('tagesroutine', { titel, icon, zeit, reihenfolge: naechsterPlatz() });
+}
+
+// Ändert Felder einer Tagesroutine. Kommt sie in eine andere Tageszeit, steht sie dort am Ende.
+export function aendere(id, felder) {
+  const wechselt = felder.zeit && felder.zeit !== zeitVon(store.hole(id));
+  store.aendern(id, wechselt ? { ...felder, reihenfolge: naechsterPlatz() } : felder);
+}
+
+// Speichert Reihenfolge und Tageszeit. gruppen: { morgens: [id, …], abends: […], jederzeit: […] }
+export function ordne(gruppen) {
+  store.stapel(() => {
+    let platz = 0;
+    ZEITEN.forEach((z) => (gruppen[z.wert] || []).forEach((id) => {
+      platz += 1;
+      const r = store.hole(id);
+      if (r && (r.reihenfolge !== platz || zeitVon(r) !== z.wert)) store.aendern(id, { reihenfolge: platz, zeit: z.wert });
+    }));
+  });
 }
 
 // Der Tag, ab dem eine Tagesroutine zählt: der Tag, an dem sie angelegt wurde,

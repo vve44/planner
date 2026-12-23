@@ -1,13 +1,13 @@
 // Das Fenster zum Anlegen und Bearbeiten eines Termins.
 
 import { html, useState, useEffect, useRef } from '../../bibliothek/preact-htm.js';
-import { Blatt, melde, waehle } from './fenster.js';
+import { Blatt } from './fenster.js';
 import { Icon } from './icon.js';
 import { loescheTermin } from './loeschen.js';
 import { AbstandWahl } from './felder.js';
 import * as store from '../store.js';
 import * as termine from '../termine.js';
-import { plusTage, tageZwischen, zeitZuMin, minZuZeit, tagLesbar } from '../hilfen.js';
+import { plusTage, tageZwischen, zeitZuMin, minZuZeit } from '../hilfen.js';
 
 // Gängige Wiederholungen zur schnellen Auswahl.
 const WIEDERHOLUNGEN = [

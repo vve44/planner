@@ -116,11 +116,9 @@ export function Habits({ zurueck }) {
                     <span>${u.bis < tag ? 'Vorbei' : u.von <= tag ? 'Läuft gerade' : `Beginnt ${tagImSatz(u.von)}`}</span>
                   </span>
                 </button>
-                <span class="zeile-knoepfe">
-                  <button class="knopf-rund" type="button" aria-label="Urlaub löschen" onClick=${() => loescheUrlaubEintrag(u)}>
-                    <${Icon} name="trash-2" groesse=${19} />
-                  </button>
-                </span>
+                <button class="knopf-rund" type="button" aria-label="Urlaub löschen" onClick=${() => loescheUrlaubEintrag(u)}>
+                  <${Icon} name="trash-2" groesse=${19} />
+                </button>
               </li>
             `)}
           </ul>

@@ -4,7 +4,7 @@
 
 // Bei jeder neuen Etappe wird diese Versionsnummer erhöht. Daran erkennt das
 // Handy, dass es neue Dateien gibt.
-const VERSION = 'planner-10.8.0';
+const VERSION = 'planner-10.9.1';
 
 // Alle Dateien der App. Die Liste wird beim Zusammenstellen automatisch gefüllt.
 /* DATEIEN-ANFANG */
@@ -57,6 +57,8 @@ const DATEIEN = [
   'js/bausteine/loeschen.js',
   'js/bausteine/notiz-text.js',
   'js/bausteine/pin-teile.js',
+  'js/bausteine/routine-zeile.js',
+  'js/bausteine/sortieren.js',
   'js/bausteine/termin-blatt.js',
   'js/bildschirm.js',
   'js/db.js',

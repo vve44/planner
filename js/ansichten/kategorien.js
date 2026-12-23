@@ -1,12 +1,14 @@
-// Kategorien: anlegen, ändern, sortieren, löschen.
-// Eine Kategorie gilt einheitlich für Aufgaben und Listen, später auch für Termine, Habits, Notizen und Ziele.
+// Kategorien: anlegen, ändern, sortieren, löschen (seit 10.9.0 im Dashboard-Look).
+// Eine Kategorie gilt einheitlich für Aufgaben, Listen, Termine, Habits, Notizen und Ziele.
 
 import { html, useState } from '../../bibliothek/preact-htm.js';
 import { Icon } from '../bausteine/icon.js';
 import { IconWahl } from '../bausteine/icon-wahl.js';
-import { Blatt, melde, oeffneBlatt } from '../bausteine/fenster.js';
+import { Blatt, oeffneBlatt } from '../bausteine/fenster.js';
 import { loescheEinfach } from '../bausteine/loeschen.js';
 import { registriere } from '../bausteine/lang-druck.js';
+import { SeitenKopf } from '../bausteine/karten-teile.js';
+import { SortierListe } from '../bausteine/sortieren.js';
 import { useDaten } from '../haken.js';
 import * as store from '../store.js';
 import { KATEGORIE_FARBEN } from '../typen.js';
@@ -16,24 +18,45 @@ function sortiert() {
   return store.liste('kategorie').sort((a, b) => a.reihenfolge - b.reihenfolge);
 }
 
-export function Kategorien() {
+// Runder Punkt mit Farbe und Icon
+function Marke({ kategorie, gross = false }) {
+  return html`
+    <span class=${`farb-marke ${gross ? 'gross' : ''}`} style=${`background:${kategorie.farbe};color:${farbeDarauf(kategorie.farbe)}`}>
+      <${Icon} name=${kategorie.icon} groesse=${gross ? 26 : 19} />
+    </span>
+  `;
+}
+
+export function Kategorien({ zurueck }) {
   useDaten();
   const [offen, setOffen] = useState(null); // null | { neu: true } | { id }
   const [sortieren, setSortieren] = useState(false);
   const liste = sortiert();
 
-  const verschiebe = (index, richtung) => {
-    const ziel = index + richtung;
-    if (ziel < 0 || ziel >= liste.length) return;
-    const a = liste[index];
-    const b = liste[ziel];
-    store.aendern(a.id, { reihenfolge: b.reihenfolge });
-    store.aendern(b.id, { reihenfolge: a.reihenfolge });
-  };
+  return html`
+    <div class="seite karten">
+      <${SeitenKopf} titel="Kategorien" zurueck=${zurueck}>
+        ${liste.length > 1 && html`<button class="pille-weiss" type="button" onClick=${() => setSortieren(true)}>Sortieren</button>`}
+      <//>
 
-  if (!liste.length) {
-    return html`
-      <div class="seite">
+      ${liste.length ? html`
+        <section class="abschnitt">
+          <ul class="gruppe">
+            ${liste.map((k) => html`
+              <li class="zeile" key=${k.id} data-lang=${`kategorie:${k.id}`}>
+                <button class="zeile-haupt" type="button" onClick=${() => setOffen({ id: k.id })}>
+                  <${Marke} kategorie=${k} />
+                  <span class="zeile-text"><strong>${k.name}</strong></span>
+                  <${Icon} name="chevron-right" groesse=${18} klasse="zeile-pfeil" />
+                </button>
+              </li>
+            `)}
+          </ul>
+        </section>
+        <button class="knopf-plus" type="button" aria-label="Kategorie anlegen" onClick=${() => setOffen({ neu: true })}>
+          <${Icon} name="plus" groesse=${26} />
+        </button>
+      ` : html`
         <section class="leer">
           <span class="leer-icon"><${Icon} name="tags" groesse=${28} strich=${1.4} /></span>
           <h2>Noch keine Kategorien</h2>
@@ -45,56 +68,32 @@ export function Kategorien() {
             <${Icon} name="plus" /> Kategorie anlegen
           </button>
         </section>
-        ${offen && html`<${KategorieBlatt} offen=${offen} anzahl=${0} onSchliessen=${() => setOffen(null)} />`}
-      </div>
-    `;
-  }
-
-  return html`
-    <div class="seite">
-      <div class="leiste">
-        <p class="text-leise">${liste.length === 1 ? '1 Kategorie' : `${liste.length} Kategorien`}</p>
-        ${liste.length > 1 && html`
-          <button class="knopf-text" type="button" onClick=${() => setSortieren(!sortieren)}>
-            ${sortieren ? 'Fertig' : 'Sortieren'}
-          </button>
-        `}
-      </div>
-
-      <ul class="gruppe">
-        ${liste.map((k, index) => html`
-          <li class="zeile" key=${k.id} data-lang=${sortieren ? null : `kategorie:${k.id}`}>
-            <button class="zeile-haupt" type="button" disabled=${sortieren} onClick=${() => setOffen({ id: k.id })}>
-              <span class="farb-marke" style=${`background:${k.farbe};color:${farbeDarauf(k.farbe)}`}>
-                <${Icon} name=${k.icon} groesse=${19} />
-              </span>
-              <span class="zeile-text"><strong>${k.name}</strong></span>
-              ${!sortieren && html`<${Icon} name="chevron-right" groesse=${18} klasse="zeile-pfeil" />`}
-            </button>
-            ${sortieren && html`
-              <span class="zeile-knoepfe">
-                <button class="knopf-rund" type="button" aria-label=${`${k.name} nach oben`}
-                  disabled=${index === 0} onClick=${() => verschiebe(index, -1)}>
-                  <${Icon} name="arrow-up" groesse=${18} />
-                </button>
-                <button class="knopf-rund" type="button" aria-label=${`${k.name} nach unten`}
-                  disabled=${index === liste.length - 1} onClick=${() => verschiebe(index, 1)}>
-                  <${Icon} name="arrow-down" groesse=${18} />
-                </button>
-              </span>
-            `}
-          </li>
-        `)}
-      </ul>
-
-      ${!sortieren && html`
-        <button class="knopf-plus" type="button" aria-label="Kategorie anlegen" onClick=${() => setOffen({ neu: true })}>
-          <${Icon} name="plus" groesse=${26} />
-        </button>
       `}
 
       ${offen && html`<${KategorieBlatt} offen=${offen} anzahl=${liste.length} onSchliessen=${() => setOffen(null)} />`}
+      ${sortieren && html`<${SortierBlatt} onSchliessen=${() => setSortieren(false)} />`}
     </div>
+  `;
+}
+
+// Reihenfolge durch Ziehen ändern. Sie gilt überall, wo Kategorien zur Auswahl stehen.
+function SortierBlatt({ onSchliessen }) {
+  useDaten();
+  const ordne = (ids) => store.stapel(() => {
+    ids.forEach((id, i) => { if (store.hole(id).reihenfolge !== i + 1) store.aendern(id, { reihenfolge: i + 1 }); });
+  });
+  return html`
+    <${Blatt} titel="Kategorien sortieren" onSchliessen=${onSchliessen}
+      fuss=${html`<button class="knopf breit" type="button" onClick=${onSchliessen}>Fertig</button>`}>
+      <div class="formular">
+        <p class="text-leise">Ziehe eine Kategorie am Griff links an ihren Platz oder tippe den Griff an.</p>
+        <${SortierListe} onOrdnung=${ordne} eintraege=${sortiert().map((k) => ({
+          id: k.id,
+          name: k.name,
+          inhalt: html`<${Marke} kategorie=${k} /><span><strong>${k.name}</strong></span>`,
+        }))} />
+      </div>
+    <//>
   `;
 }
 
@@ -135,7 +134,7 @@ function KategorieBlatt({ offen, anzahl, onSchliessen }) {
     <${Blatt} titel=${vorhanden ? 'Kategorie bearbeiten' : 'Neue Kategorie'} onSchliessen=${onSchliessen} fuss=${fuss}>
       <form class="formular" onSubmit=${speichern}>
         <div class="vorschau-kategorie">
-          <span class="farb-marke gross" style=${`background:${farbe};color:${farbeDarauf(farbe)}`}><${Icon} name=${icon} groesse=${26} /></span>
+          <${Marke} kategorie=${{ farbe, icon }} gross=${true} />
           <span>${name.trim() || 'Name der Kategorie'}</span>
         </div>
 

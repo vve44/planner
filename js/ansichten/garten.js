@@ -1,10 +1,15 @@
 // Garten: Level, Erfahrungspunkte (EP) und das Bild des Gartens.
 // Dazu der kleine Garten mit Level-Zeile für den Kopf des Tabs „Heute“.
 
-import { html, useMemo } from '../../bibliothek/preact-htm.js';
+import { html, useMemo, useState } from '../../bibliothek/preact-htm.js';
+import { SeitenKopf } from '../bausteine/karten-teile.js';
 import { useDaten, geheZu } from '../haken.js';
 import * as punkte from '../punkte.js';
 import { gartenSvg, VOLL_AB_LEVEL } from '../garten-bild.js';
+import { heute, plusTage, tagAusfuehrlich, wochentagKurz } from '../hilfen.js';
+
+const TAGE = 7;     // So viele Tage zeigt die Seite als Balken
+const BALKEN = 78;  // Höhe des höchsten Balkens in Pixeln
 
 const zahl = (n) => n.toLocaleString('de-DE');
 const mehrzahl = (anzahl, eins, viele) => `${anzahl} ${anzahl === 1 ? eins : viele}`;
@@ -27,63 +32,90 @@ export function GartenKlein() {
   `;
 }
 
-export function Garten() {
+// Seite „Garten“ (seit 10.9.0 im Dashboard-Look)
+export function Garten({ zurueck }) {
   useDaten();
+  const [gewaehlt, setGewaehlt] = useState(null); // null = heute
   const s = punkte.stand();
-  const tag = punkte.amTag();
   const bild = useMemo(() => gartenSvg(s.level), [s.level]);
-  const voll = s.level >= VOLL_AB_LEVEL;
-
-  const zeilen = [];
-  if (tag.aufgaben.anzahl) zeilen.push([`${mehrzahl(tag.aufgaben.anzahl, 'Aufgabe', 'Aufgaben')} erledigt`, tag.aufgaben.punkte]);
-  if (tag.habits.anzahl) zeilen.push([`${mehrzahl(tag.habits.anzahl, 'Habit', 'Habits')} erfüllt`, tag.habits.punkte]);
-  if (tag.tagesroutinen.anzahl) zeilen.push([`${mehrzahl(tag.tagesroutinen.anzahl, 'Tagesroutine', 'Tagesroutinen')} abgehakt`, tag.tagesroutinen.punkte]);
-  tag.streaks.forEach((st) => zeilen.push([`Streak ${st.schwelle} ${st.einheit}: ${st.name}`, st.punkte]));
+  const jetzt = heute();
+  const woche = Array.from({ length: TAGE }, (_, i) => plusTage(jetzt, i - TAGE + 1)).map((datum) => ({ datum, ...punkte.amTag(datum) }));
+  // Liegt der gewählte Tag nicht mehr in der Woche (nach Mitternacht), gilt wieder heute.
+  const tag = woche.find((t) => t.datum === gewaehlt) || woche[TAGE - 1];
 
   return html`
-    <div class="seite">
-      <section class="karte garten-karte">
-        <div class="garten-bild" dangerouslySetInnerHTML=${{ __html: bild }}></div>
-        <div class="garten-stand">
-          <div class="garten-kopf">
-            <strong>Level ${s.level}</strong>
-            <span>${zahl(s.punkte)} EP insgesamt</span>
-          </div>
-          <p>${zahl(s.imLevel)} von ${zahl(s.noetig)} EP bis Level ${s.level + 1}</p>
-          <div class="ep-balken"><i style=${`width:${Math.round(s.anteil * 100)}%`}></i></div>
-        </div>
-      </section>
-      <p class="text-leise garten-hinweis">
-        ${voll
-          ? 'Dein Garten steht in voller Blüte. Die Level zählen weiter.'
-          : `Mit jedem Level wächst etwas in deinem Garten. Ab Level ${VOLL_AB_LEVEL} steht er in voller Blüte.`}
-      </p>
+    <div class="seite karten">
+      <${SeitenKopf} titel="Garten" zurueck=${zurueck} angaben=${[`${zahl(s.punkte)} EP insgesamt`]} />
 
-      <section class="abschnitt">
-        <div class="abschnitt-kopf">
-          <h2>Heute</h2>
-          ${tag.gesamt > 0 && html`<span>+${tag.gesamt} EP</span>`}
-        </div>
-        ${zeilen.length ? html`
-          <dl class="werte ep-liste">
-            ${zeilen.map(([text, ep]) => html`<div><dt>${text}</dt><dd>+${ep}</dd></div>`)}
-          </dl>
-        ` : html`<div class="gruppe"><p class="leer-zeile">Heute hast du noch keine EP gesammelt.</p></div>`}
+      <section class="abschnitt g-karte">
+        <div class="g-bild" dangerouslySetInnerHTML=${{ __html: bild }}></div>
+        <p class="g-level"><strong>Level ${s.level}</strong><span>${zahl(s.imLevel)} / ${zahl(s.noetig)} EP</span></p>
+        <span class="ep-balken"><i style=${`width:${Math.round(s.anteil * 100)}%`}></i></span>
+        <p>
+          ${s.level >= VOLL_AB_LEVEL
+            ? `Noch ${zahl(s.fehlen)} EP bis Level ${s.level + 1}. Dein Garten steht in voller Blüte, die Level zählen weiter.`
+            : `Noch ${zahl(s.fehlen)} EP bis Level ${s.level + 1}, dann wächst wieder etwas. Ab Level ${VOLL_AB_LEVEL} steht dein Garten in voller Blüte.`}
+        </p>
       </section>
+
+      <${Woche} woche=${woche} tag=${tag} onWahl=${setGewaehlt} />
+      <${Tag} tag=${tag} />
 
       <section class="abschnitt">
         <div class="abschnitt-kopf"><h2>So sammelst du EP</h2></div>
-        <dl class="werte">
-          <div><dt>Aufgabe erledigt</dt><dd>${punkte.EP.aufgabe} EP</dd></div>
-          <div><dt>Habit am Tag erfüllt</dt><dd>${punkte.EP.habit} EP</dd></div>
-          <div><dt>Tagesroutine abgehakt</dt><dd>${punkte.EP.tagesroutine} EP</dd></div>
-          ${punkte.MEILENSTEINE.map((m) => html`<div><dt>Streak eines Habits erreicht ${m.ab}</dt><dd>${m.ep} EP</dd></div>`)}
+        <dl class="h-zahlen">
+          <div><dt>Aufgabe erledigt</dt><dd>${punkte.EP.aufgabe}</dd></div>
+          <div><dt>Habit am Tag erfüllt</dt><dd>${punkte.EP.habit}</dd></div>
+          <div><dt>Tagesroutine abgehakt</dt><dd>${punkte.EP.tagesroutine}</dd></div>
+          ${punkte.MEILENSTEINE.map((m) => html`<div><dt>Streak eines Habits erreicht ${m.ab}</dt><dd>${m.ep}</dd></div>`)}
         </dl>
-        <p class="text-leise garten-hinweis">
+        <p class="karten-hinweis">
           Die Aufstiege werden immer langsamer: Der erste braucht ${punkte.aufstieg(1)} EP, dann ${punkte.aufstieg(2)}, ${punkte.aufstieg(3)}, ${punkte.aufstieg(4)} und so weiter.
           Nimmst du ein Häkchen zurück, werden die EP wieder abgezogen. Dein Level sinkt dabei nicht.
         </p>
       </section>
     </div>
+  `;
+}
+
+// Die letzten sieben Tage als Balken. Antippen zeigt darunter, wofür es an diesem Tag EP gab.
+function Woche({ woche, tag, onWahl }) {
+  const hoechst = Math.max(1, ...woche.map((t) => t.gesamt));
+  return html`
+    <section class="abschnitt">
+      <div class="abschnitt-kopf"><h2>Letzte sieben Tage</h2><span>${zahl(woche.reduce((summe, t) => summe + t.gesamt, 0))} EP</span></div>
+      <div class="g-woche" role="group" aria-label="EP je Tag">
+        ${woche.map((t) => html`
+          <button type="button" key=${t.datum} class=${t === tag ? 'aktiv' : ''} aria-pressed=${t === tag}
+            aria-label=${`${tagAusfuehrlich(t.datum)}: ${t.gesamt} EP`} onClick=${() => onWahl(t.datum)}>
+            <b>${t.gesamt > 0 ? zahl(t.gesamt) : ''}</b>
+            <i style=${`height:${Math.max(4, Math.round((t.gesamt / hoechst) * BALKEN))}px`}></i>
+            <span>${wochentagKurz(t.datum)}</span>
+          </button>
+        `)}
+      </div>
+    </section>
+  `;
+}
+
+// Wofür es an einem Tag EP gab
+function Tag({ tag }) {
+  const zeilen = [
+    tag.aufgaben.anzahl && [`${mehrzahl(tag.aufgaben.anzahl, 'Aufgabe', 'Aufgaben')} erledigt`, tag.aufgaben.punkte],
+    tag.habits.anzahl && [`${mehrzahl(tag.habits.anzahl, 'Habit', 'Habits')} erfüllt`, tag.habits.punkte],
+    tag.tagesroutinen.anzahl && [`${mehrzahl(tag.tagesroutinen.anzahl, 'Tagesroutine', 'Tagesroutinen')} abgehakt`, tag.tagesroutinen.punkte],
+    ...tag.streaks.map((st) => [`Streak ${`${st.schwelle} ${st.einheit}`.trim()}: ${st.name}`, st.punkte]),
+  ].filter(Boolean);
+  const istHeute = tag.datum === heute();
+  return html`
+    <section class="abschnitt">
+      <div class="abschnitt-kopf">
+        <h2>${istHeute ? 'Heute' : tagAusfuehrlich(tag.datum)}</h2>
+        ${tag.gesamt > 0 && html`<span>+${zahl(tag.gesamt)} EP</span>`}
+      </div>
+      ${zeilen.length ? html`
+        <dl class="h-zahlen g-tag">${zeilen.map(([text, ep]) => html`<div><dt>${text}</dt><dd>+${ep}</dd></div>`)}</dl>
+      ` : html`<p class="leer-zeile">${istHeute ? 'Heute hast du noch keine EP gesammelt.' : 'An diesem Tag gab es keine EP.'}</p>`}
+    </section>
   `;
 }

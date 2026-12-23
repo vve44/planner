@@ -1,10 +1,9 @@
-// Einstieg der App: lädt die Daten, baut Kopfleiste, Inhalt und untere Leiste auf.
+// Einstieg der App: lädt die Daten, baut Menüleiste und Inhalt auf.
 
 import { html, render, useState, useEffect, useRef } from '../bibliothek/preact-htm.js';
 import * as store from './store.js';
 import * as aufgaben from './aufgaben.js';
 import { useDaten, useRoute, geheZu } from './haken.js';
-import { Icon } from './bausteine/icon.js';
 import { Dienste, melde } from './bausteine/fenster.js';
 import { richteEin as richteLangDruckEin } from './bausteine/lang-druck.js';
 import { BackupDialoge } from './bausteine/backup-dialoge.js';
@@ -32,32 +31,32 @@ import { Papierkorb } from './ansichten/papierkorb.js';
 import { Einstellungen, gewaehlteSchrift } from './ansichten/einstellungen.js';
 import { richteBildschirmEin } from './bildschirm.js';
 
-// Alle Seiten der App.
+// Alle Seiten der App. Ihren Titel und den Weg zurück zeigen sie selbst (bausteine/karten-teile.js, SeitenKopf).
 //   tab      – welcher Punkt der unteren Leiste leuchtet
 //   zurueck  – wohin der Zurück-Pfeil führt. 'herkunft' heißt: zu dem Hauptbereich,
 //              von dem aus die Seite geöffnet wurde (manche Seiten sind von mehreren aus erreichbar).
 const SEITEN = {
-  heute: { titel: 'Heute', ansicht: Heute, tab: 'heute' },
-  kalender: { titel: 'Kalender', ansicht: Kalender, tab: 'kalender' },
-  aufgaben: { titel: 'Aufgaben', ansicht: Aufgaben, tab: 'aufgaben' },
-  uebersicht: { titel: 'Übersicht', ansicht: Uebersicht, tab: 'uebersicht' },
-  liste: { titel: 'Liste', ansicht: Liste, tab: 'aufgaben', zurueck: 'aufgaben' },
-  merkliste: { titel: 'Merkliste', ansicht: Merkliste, tab: 'uebersicht', zurueck: 'herkunft' },
-  tagesroutinen: { titel: 'Tagesroutinen', ansicht: Tagesroutinen, tab: 'uebersicht', zurueck: 'herkunft' },
-  routinen: { titel: 'Routinen', ansicht: Routinen, tab: 'uebersicht', zurueck: 'uebersicht' },
-  pools: { titel: 'Aufgabenpools', ansicht: Pools, tab: 'uebersicht', zurueck: 'herkunft' },
-  pool: { titel: 'Pool', ansicht: Pool, tab: 'uebersicht', zurueck: 'pools' },
-  habits: { titel: 'Habits', ansicht: Habits, tab: 'uebersicht', zurueck: 'herkunft' },
-  habit: { titel: 'Habit', ansicht: Habit, tab: 'uebersicht', zurueck: 'habits' },
-  notizen: { titel: 'Notizen', ansicht: Notizen, tab: 'uebersicht', zurueck: 'herkunft' },
-  notiz: { titel: 'Notiz', ansicht: Notiz, tab: 'uebersicht', zurueck: 'notizen' },
-  ziele: { titel: 'Ziele', ansicht: Ziele, tab: 'uebersicht', zurueck: 'herkunft' },
-  ziel: { titel: 'Ziel', ansicht: Ziel, tab: 'uebersicht', zurueck: 'ziele' },
-  zyklus: { titel: 'Zyklus', ansicht: Zyklus, tab: 'uebersicht', zurueck: 'herkunft' },
-  garten: { titel: 'Garten', ansicht: Garten, tab: 'uebersicht', zurueck: 'herkunft' },
-  kategorien: { titel: 'Kategorien', ansicht: Kategorien, tab: 'uebersicht', zurueck: 'uebersicht' },
-  papierkorb: { titel: 'Papierkorb', ansicht: Papierkorb, tab: 'uebersicht', zurueck: 'uebersicht' },
-  einstellungen: { titel: 'Einstellungen', ansicht: Einstellungen, tab: 'uebersicht', zurueck: 'uebersicht' },
+  heute: { ansicht: Heute, tab: 'heute' },
+  kalender: { ansicht: Kalender, tab: 'kalender' },
+  aufgaben: { ansicht: Aufgaben, tab: 'aufgaben' },
+  uebersicht: { ansicht: Uebersicht, tab: 'uebersicht' },
+  liste: { ansicht: Liste, tab: 'aufgaben', zurueck: 'aufgaben' },
+  merkliste: { ansicht: Merkliste, tab: 'uebersicht', zurueck: 'herkunft' },
+  tagesroutinen: { ansicht: Tagesroutinen, tab: 'uebersicht', zurueck: 'herkunft' },
+  routinen: { ansicht: Routinen, tab: 'uebersicht', zurueck: 'uebersicht' },
+  pools: { ansicht: Pools, tab: 'uebersicht', zurueck: 'herkunft' },
+  pool: { ansicht: Pool, tab: 'uebersicht', zurueck: 'pools' },
+  habits: { ansicht: Habits, tab: 'uebersicht', zurueck: 'herkunft' },
+  habit: { ansicht: Habit, tab: 'uebersicht', zurueck: 'habits' },
+  notizen: { ansicht: Notizen, tab: 'uebersicht', zurueck: 'herkunft' },
+  notiz: { ansicht: Notiz, tab: 'uebersicht', zurueck: 'notizen' },
+  ziele: { ansicht: Ziele, tab: 'uebersicht', zurueck: 'herkunft' },
+  ziel: { ansicht: Ziel, tab: 'uebersicht', zurueck: 'ziele' },
+  zyklus: { ansicht: Zyklus, tab: 'uebersicht', zurueck: 'herkunft' },
+  garten: { ansicht: Garten, tab: 'uebersicht', zurueck: 'herkunft' },
+  kategorien: { ansicht: Kategorien, tab: 'uebersicht', zurueck: 'uebersicht' },
+  papierkorb: { ansicht: Papierkorb, tab: 'uebersicht', zurueck: 'uebersicht' },
+  einstellungen: { ansicht: Einstellungen, tab: 'uebersicht', zurueck: 'uebersicht' },
 };
 
 // Die Tabs der Menüleiste oben (seit 10.1.0 nur Text, wie in der Vorlage).
@@ -96,20 +95,11 @@ function App() {
     tab = letzterHauptbereich === 'kalender' ? 'uebersicht' : letzterHauptbereich;
   }
 
-  let titel = seite.titel;
-  if (route.name === 'liste' || route.name === 'pool') {
-    const eintrag = route.teil ? store.hole(route.teil) : null;
-    if (eintrag && eintrag.name) titel = eintrag.name;
-  }
   // Kalender und Board füllen die Seite selbst und scrollen in sich.
   let fest = route.name === 'kalender';
   if (route.name === 'liste') {
     const projekt = route.teil ? store.hole(route.teil) : null;
     fest = Boolean(projekt && projekt.typ === 'projekt' && !projekt.geloeschtAm && kanban.ansichtVon(projekt) === 'board');
-  }
-  if (route.name === 'ziel') {
-    const ziel = route.teil ? store.hole(route.teil) : null;
-    if (ziel && ziel.typ === 'ziel' && !ziel.geloeschtAm) titel = ziel.titel;
   }
   if (route.name === 'notiz') {
     const notiz = route.teil ? store.hole(route.teil) : null;
@@ -117,12 +107,6 @@ function App() {
     const eltern = notiz && notiz.typ === 'notiz' && !notiz.geloeschtAm ? notizen.elternVon(notiz) : null;
     if (eltern) zurueck = `notiz/${eltern.id}`;
   }
-
-  // Der Tab „Heute“ hat seit 10.0.0 den Dashboard-Look: hellgrau mit weißen Karten.
-  const dashboard = route.name === 'heute';
-  // Diese Seiten haben keine Titelzeile. Was dort stünde, steht in der Seite: Begrüßung, Zeitraum, Name der Liste, Suchfeld.
-  // Listen, Notizen und Habits bekommen dafür den Weg zurück mit (zurueck).
-  const ohneTitel = dashboard || ['kalender', 'aufgaben', 'liste', 'merkliste', 'uebersicht', 'notizen', 'notiz', 'habits', 'habit', 'ziele', 'ziel', 'zyklus'].includes(route.name);
 
   // Beim Seitenwechsel nach oben springen.
   useEffect(() => {
@@ -135,7 +119,7 @@ function App() {
 
   return html`
     <div class="status-band" aria-hidden="true"></div>
-    <header class=${`kopf ${ohneTitel ? 'ohne-titel' : ''}`}>
+    <header class="kopf">
       <nav class="menue" aria-label="Bereiche">
         ${TABS.map((t) => html`
           <button type="button" key=${t.route} class=${`menue-pille ${tab === t.route ? 'aktiv' : ''}`}
@@ -144,21 +128,9 @@ function App() {
           </button>
         `)}
       </nav>
-      ${!ohneTitel && html`
-        <div class="kopf-zeile">
-          ${zurueck && html`
-            <button class="kopf-zurueck" type="button" aria-label="Zurück" onClick=${() => geheZu(zurueck)}>
-              <${Icon} name="chevron-left" groesse=${21} />
-            </button>
-          `}
-          <div class="kopf-text">
-            <h1>${titel}</h1>
-          </div>
-        </div>
-      `}
     </header>
 
-    <main class=${`inhalt ${fest ? 'fest' : ''} ${dashboard ? 'dashboard' : ''}`} ref=${inhalt}>
+    <main class=${`inhalt ${fest ? 'fest' : ''} ${route.name === 'heute' ? 'dashboard' : ''}`} ref=${inhalt}>
       ${updateBereit() && html`
         <div class="update-band">
           <span>Eine neue Version liegt bereit.</span>
@@ -202,6 +174,7 @@ async function starte() {
       aktion: 'Ansehen',
       beiAktion: () => geheZu('garten'),
       dauer: 7000,
+      danach: true,
     });
   });
   punkte.starte();

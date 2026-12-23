@@ -96,9 +96,9 @@ export function tagLesbar(text) {
   return FORMAT_TAG.format(d);
 }
 
-// Volle Tage seit einem Zeitstempel.
+// Kalendertage seit einem Zeitstempel: Gestern Abend ist 1, auch wenn noch keine 24 Stunden vergangen sind.
 export function tageSeit(wert) {
-  return Math.floor((Date.now() - new Date(wert).getTime()) / 86400000);
+  return tageZwischen(datumLokal(new Date(wert)), heute());
 }
 
 // "vor 3 Tagen", "gestern", "heute"

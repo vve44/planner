@@ -14,7 +14,7 @@ export function richteKartenZiehenEin(wurzel, onAblegen) {
   let zug = null;          // läuft gerade ein Zug: { el, id, geist, geistBreite, ziel }
   let letzte = { x: 0, y: 0 };
   let rollUhr = null;
-  let amRandSeit = 0;
+  let amRand = { hoch: 0, quer: 0 }; // seit wann der Finger dort verweilt
   let klickSperreBis = 0;
 
   const raeumeMarken = () => {
@@ -77,12 +77,11 @@ export function richteKartenZiehenEin(wurzel, onAblegen) {
       if (y > r.bottom - 40) dy = 10;
       else if (y < r.top + 34 && y > r.top - 30) dy = -10;
     }
-    if (!dx && !dy) {
-      amRandSeit = 0;
-      return;
-    }
-    if (!amRandSeit) amRandSeit = Date.now();
-    if (Date.now() - amRandSeit < RAND_WARTEN) return;
+    const jetzt = Date.now();
+    amRand = { hoch: dy ? amRand.hoch || jetzt : 0, quer: dx ? amRand.quer || jetzt : 0 };
+    if (jetzt - amRand.hoch < RAND_WARTEN) dy = 0;
+    if (jetzt - amRand.quer < RAND_WARTEN) dx = 0;
+    if (!dx && !dy) return;
     const vorher = [quer.scrollLeft, liste ? liste.scrollTop : 0];
     quer.scrollLeft += dx;
     if (liste) liste.scrollTop += dy;
@@ -98,7 +97,7 @@ export function richteKartenZiehenEin(wurzel, onAblegen) {
     wurzel.classList.add('zieht');
     // Während des Ziehens rastet das Board nicht ein, sonst springt es beim Rollen.
     zug = { el, id: el.dataset.karte, geist, geistBreite: geist.offsetWidth, ziel: null };
-    amRandSeit = 0;
+    amRand = { hoch: 0, quer: 0 };
     rollUhr = setInterval(rolle, 30);
     bewege(x, y);
   }

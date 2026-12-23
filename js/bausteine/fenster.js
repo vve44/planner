@@ -35,7 +35,6 @@ export function Blatt({ titel, onSchliessen, fuss, children }) {
 let setzeFrage = null;
 let setzeMeldung = null;
 let setzeBlatt = null;
-let meldungUhr = null;
 
 // Öffnet ein Blatt von überall aus, zum Beispiel aus dem Menü beim langen Drücken.
 //   zeichne(onSchliessen) liefert das Blatt.
@@ -59,12 +58,51 @@ export async function frage({ titel, text, ja = 'Ja', nein = 'Abbrechen', gefahr
   return wahl === true;
 }
 
-// Zeigt kurz eine Meldung am unteren Rand, optional mit einer Aktion (z. B. "Rückgängig").
-export function melde(text, { aktion = null, beiAktion = null, dauer = 5000 } = {}) {
+// ---------- Kurze Meldungen am unteren Rand ----------
+// Es ist immer nur eine zu sehen. Eine neue ersetzt die alte, außer sie soll warten.
+
+const PAUSE = 400;    // Zwischen zwei Meldungen, damit ein Doppeltipp auf „Rückgängig“ nicht die nächste trifft
+const GELESEN = 3000; // Wird eine Meldung mit „danach“ früher verdrängt, kommt sie noch einmal
+let meldungUhr = null;
+let steht = null;  // die Meldung, die gerade zu sehen ist
+let wartet = null; // eine, die danach kommt
+
+// Zeigt eine Meldung, optional mit einer Aktion (z. B. "Rückgängig").
+//   danach – kommt erst, wenn keine andere Meldung mehr steht und kein Fenster offen ist (neues Level).
+//            Sonst würde sie ein „Rückgängig“ verdrängen oder ungesehen hinter einem Fenster ablaufen.
+export function melde(text, { aktion = null, beiAktion = null, dauer = 5000, danach = false } = {}) {
+  const meldung = { text, aktion, beiAktion, dauer, danach };
+  if (danach) {
+    wartet = meldung;
+    zeigeWartende();
+  } else zeige(meldung);
+}
+
+function zeige(meldung) {
   if (!setzeMeldung) return;
   clearTimeout(meldungUhr);
-  setzeMeldung({ text, aktion, beiAktion });
-  meldungUhr = setTimeout(() => setzeMeldung && setzeMeldung(null), dauer);
+  if (steht && steht.danach && !wartet && Date.now() - steht.seit < GELESEN) wartet = steht;
+  steht = { ...meldung, seit: Date.now() };
+  setzeMeldung(steht);
+  meldungUhr = setTimeout(beende, meldung.dauer);
+}
+
+function beende() {
+  clearTimeout(meldungUhr);
+  steht = null;
+  if (setzeMeldung) setzeMeldung(null);
+  setTimeout(zeigeWartende, PAUSE);
+}
+
+function zeigeWartende() {
+  if (!wartet || steht) return;
+  if (document.querySelector('.blatt-hintergrund, .frage-hintergrund')) {
+    setTimeout(zeigeWartende, PAUSE);
+    return;
+  }
+  const meldung = wartet;
+  wartet = null;
+  zeige(meldung);
 }
 
 // Wird einmal ganz oben in der App eingehängt.
@@ -105,7 +143,7 @@ export function Dienste() {
       <div class="meldung" role="status">
         <span>${meldung.text}</span>
         ${meldung.aktion && html`
-          <button type="button" onClick=${() => { clearTimeout(meldungUhr); setMeldung(null); meldung.beiAktion && meldung.beiAktion(); }}>
+          <button type="button" onClick=${() => { beende(); if (meldung.beiAktion) meldung.beiAktion(); }}>
             ${meldung.aktion}
           </button>
         `}

@@ -1,77 +1,97 @@
-// Aufgabenpools (zum Beispiel der Putzplan): Pools anlegen und ihre Einträge mit
-// Abständen pflegen. Was wieder dran ist, erscheint als Vorschlag im Tagesbereich.
+// Aufgabenpools (zum Beispiel der Putzplan): Pools als Kacheln und je Pool eine Seite mit seinen Einträgen
+// (seit 10.9.0 im Dashboard-Look). Was wieder dran ist, erscheint als Vorschlag im Tab „Heute“.
 
 import { html, useState } from '../../bibliothek/preact-htm.js';
 import { Icon } from '../bausteine/icon.js';
-import { Angaben } from '../bausteine/karten-teile.js';
+import { Angaben, SeitenKopf, Tupfer } from '../bausteine/karten-teile.js';
 import { IconWahl } from '../bausteine/icon-wahl.js';
 import { DauerWahl, AbstandWahl } from '../bausteine/felder.js';
-import { Blatt, melde, oeffneBlatt } from '../bausteine/fenster.js';
+import { Blatt, melde, oeffneBlatt, waehle } from '../bausteine/fenster.js';
 import { loeschePool, loescheEinfach } from '../bausteine/loeschen.js';
 import { registriere } from '../bausteine/lang-druck.js';
 import { useDaten, geheZu } from '../haken.js';
 import * as store from '../store.js';
+import * as aufgaben from '../aufgaben.js';
 import * as pools from '../pools.js';
-import { heute, tagLesbar } from '../hilfen.js';
+import { heute, dauerLesbar, tagImSatz, tagLesbar } from '../hilfen.js';
+
+const FARBE = { spaet: 'warnung', dran: 'mittel', spaeter: '' };
+const VORSCHAU = 3; // So viele Einträge zeigt eine Kachel
+
+function kategorieVon(pool) {
+  const k = pool.kategorieId ? store.hole(pool.kategorieId) : null;
+  return k && !k.geloeschtAm ? k : null;
+}
 
 // ---------- Alle Pools ----------
 
-export function Pools() {
+export function Pools({ zurueck }) {
   useDaten();
   const [neu, setNeu] = useState(false);
   const liste = pools.pools();
-  const tag = heute();
 
-  if (!liste.length) {
-    return html`
-      <div class="seite">
+  return html`
+    <div class="seite karten">
+      <${SeitenKopf} titel="Aufgabenpools" zurueck=${zurueck} />
+
+      ${liste.length ? html`
+        <ul class="l-kacheln">
+          ${liste.map((p) => html`<${PoolKachel} key=${p.id} pool=${p} tag=${heute()} />`)}
+          <li key="neu">
+            <button class="gestrichelt" type="button" onClick=${() => setNeu(true)}><${Icon} name="plus" groesse=${19} /> Neuer Pool</button>
+          </li>
+        </ul>
+      ` : html`
         <section class="leer">
           <span class="leer-icon"><${Icon} name="repeat" groesse=${28} strich=${1.4} /></span>
           <h2>Noch kein Aufgabenpool</h2>
           <p class="text-leise">
             Ein Pool sammelt Dinge, die in bestimmten Abständen dran sind, zum Beispiel ein Putzplan:
             Bad wöchentlich, Staubsaugen alle 2 Tage, Bettwäsche alle 2 Wochen. Was ansteht, erscheint
-            als Vorschlag im Tagesbereich.
+            als Vorschlag im Tab „Heute“.
           </p>
           <button class="knopf" type="button" onClick=${() => setNeu(true)}>
             <${Icon} name="plus" /> Pool anlegen
           </button>
         </section>
-        ${neu && html`<${PoolBlatt} onSchliessen=${() => setNeu(false)} />`}
-      </div>
-    `;
-  }
+      `}
 
-  return html`
-    <div class="seite">
-      <ul class="gruppe">
-        ${liste.map((p) => {
-          const eigene = pools.eintraege(p.id);
-          const an = eigene.filter((e) => pools.stehtAn(e, tag) && !pools.offeneAufgabeZu(e)).length;
-          const teile = [eigene.length === 1 ? '1 Eintrag' : `${eigene.length} Einträge`];
-          if (an) teile.push(an === 1 ? '1 steht an' : `${an} stehen an`);
-          return html`
-            <li class="zeile" key=${p.id} data-lang=${`pool:${p.id}`}>
-              <button class="zeile-haupt" type="button" onClick=${() => geheZu(`pool/${p.id}`)}>
-                <span class="listen-icon"><${Icon} name=${p.icon || 'repeat'} groesse=${20} /></span>
-                <span class="zeile-text"><strong>${p.name}</strong><span>${teile.join(', ')}</span></span>
-                <${Icon} name="chevron-right" groesse=${18} klasse="zeile-pfeil" />
-              </button>
-            </li>
-          `;
-        })}
-      </ul>
-      <button class="knopf leise breit" type="button" onClick=${() => setNeu(true)}>
-        <${Icon} name="plus" groesse=${20} /> Pool anlegen
-      </button>
       ${neu && html`<${PoolBlatt} onSchliessen=${() => setNeu(false)} />`}
     </div>
   `;
 }
 
+// Kachel mit den nächsten Einträgen und der Zahl derer, die anstehen
+function PoolKachel({ pool, tag }) {
+  const kategorie = kategorieVon(pool);
+  const eintraege = pools.eintraege(pool.id).map((e) => ({ ...e, eingeplant: Boolean(pools.offeneAufgabeZu(e)), lage: pools.lage(e, tag) }));
+  const dran = eintraege.filter((e) => !e.eingeplant && e.lage !== 'spaeter').length;
+  return html`
+    <li data-lang=${`pool:${pool.id}`}>
+      <button class="l-kachel p-kachel" type="button" style=${kategorie ? `--k:${kategorie.farbe}` : null} onClick=${() => geheZu(`pool/${pool.id}`)}>
+        <span class="l-kachel-kopf">
+          <span class="l-icon"><${Icon} name=${pool.icon || 'repeat'} groesse=${19} /></span>
+          ${dran > 0 && html`<span class="p-dran">${dran} dran</span>`}
+        </span>
+        <strong>${pool.name}</strong>
+        <span class="l-kachel-kategorie">${kategorie && html`<${Tupfer} kategorie=${kategorie} />`}${kategorie ? kategorie.name : 'Ohne Kategorie'}</span>
+        <span class="l-kachel-vorschau">
+          ${eintraege.slice(0, VORSCHAU).map((e) => html`
+            <span class="p-paar" key=${e.id}>
+              <span>${e.titel}</span>
+              <small class=${e.eingeplant ? '' : FARBE[e.lage]}>${e.eingeplant ? 'eingeplant' : pools.wannText(e, tag)}</small>
+            </span>
+          `)}
+          ${!eintraege.length && html`<span>Noch keine Einträge</span>`}
+        </span>
+      </button>
+    </li>
+  `;
+}
+
 // ---------- Ein einzelner Pool ----------
 
-export function Pool({ teil }) {
+export function Pool({ teil, zurueck }) {
   useDaten();
   const [bearbeiten, setBearbeiten] = useState(false);
   const [offen, setOffen] = useState(null); // null | { neu: true } | { id }
@@ -80,7 +100,7 @@ export function Pool({ teil }) {
 
   if (!pool || pool.geloeschtAm || pool.typ !== 'pool') {
     return html`
-      <div class="seite">
+      <div class="seite karten">
         <section class="leer">
           <h2>Diesen Pool gibt es nicht mehr</h2>
           <button class="knopf" type="button" onClick=${() => geheZu('pools')}>Zu den Pools</button>
@@ -89,57 +109,47 @@ export function Pool({ teil }) {
     `;
   }
 
-  const liste = pools.eintraege(pool.id);
-  const kategorie = pool.kategorieId ? store.hole(pool.kategorieId) : null;
-  const kategorieDa = kategorie && !kategorie.geloeschtAm;
+  const kategorie = kategorieVon(pool);
+  const liste = pools.eintraege(pool.id).map((eintrag) => ({ eintrag, aufgabe: pools.offeneAufgabeZu(eintrag) }));
+  const gruppen = [
+    { titel: 'Steht an', liste: liste.filter((e) => !e.aufgabe && pools.stehtAn(e.eintrag, tag)) },
+    { titel: 'Als Aufgabe eingeplant', liste: liste.filter((e) => e.aufgabe) },
+    { titel: 'Später', liste: liste.filter((e) => !e.aufgabe && !pools.stehtAn(e.eintrag, tag)) },
+  ].filter((g) => g.liste.length);
 
-  const erledigt = (eintrag) => {
-    const vorher = pools.markiereErledigt(eintrag.id, tag);
-    const danach = store.hole(eintrag.id);
-    melde(`„${eintrag.titel}“ erledigt, wieder dran: ${tagLesbar(danach.naechsteFaelligkeit)}`, {
-      aktion: 'Rückgängig',
-      beiAktion: () => pools.setzeZurueck(eintrag.id, vorher),
+  const mehr = async () => {
+    const wahl = await waehle({
+      titel: pool.name,
+      optionen: [
+        { wert: 'bearbeiten', name: 'Bearbeiten', art: 'leise' },
+        { wert: 'loeschen', name: 'Pool mit allen Einträgen löschen', art: 'leise gefahr-text' },
+      ],
     });
+    if (wahl === 'bearbeiten') setBearbeiten(true);
+    if (wahl === 'loeschen' && await loeschePool(pool)) geheZu('pools');
   };
 
   return html`
-    <div class="seite">
-      <div class="leiste">
-        <p class="text-leise">
-          ${kategorieDa
-            ? html`<i class="farb-tupfer" style=${`display:inline-block;margin-right:8px;background:${kategorie.farbe}`}></i>${kategorie.name}`
-            : 'Ohne Kategorie'}
-        </p>
-        <button class="knopf-text" type="button" onClick=${() => setBearbeiten(true)}>Bearbeiten</button>
-      </div>
+    <div class="seite karten">
+      <${SeitenKopf} titel=${pool.name} zurueck=${zurueck} angaben=${[kategorie && html`<${Tupfer} kategorie=${kategorie} />${kategorie.name}`]}>
+        <button class="kopf-zurueck" type="button" aria-label="Mehr: bearbeiten, löschen" onClick=${mehr}><${Icon} name="ellipsis" groesse=${20} /></button>
+      <//>
 
-      ${liste.length ? html`
-        <ul class="gruppe">
-          ${liste.map((e) => {
-            const eingeplant = pools.offeneAufgabeZu(e);
-            const an = pools.stehtAn(e, tag);
-            const zuSpaet = e.naechsteFaelligkeit < tag;
-            return html`
-              <li class="aufgabe" key=${e.id} data-lang=${`poolEintrag:${e.id}`}>
-                <div class="aufgabe-zeile">
-                  <button class="haken" type="button" aria-pressed="false" aria-label=${`${e.titel} als erledigt abhaken`} onClick=${() => erledigt(e)}>
-                    <span class="haken-kreis"></span>
-                  </button>
-                  <button class="aufgabe-haupt" type="button" onClick=${() => setOffen({ id: e.id })}>
-                    <span class="aufgabe-titel">${e.titel}</span>
-                    <${Angaben} teile=${[
-                      pools.abstandText(e),
-                      html`<span class=${zuSpaet ? 'warnung' : an ? 'mittel' : ''}>${zuSpaet ? 'War dran:' : 'Dran:'} ${tagLesbar(e.naechsteFaelligkeit)}</span>`,
-                      eingeplant && 'Als Aufgabe eingeplant',
-                    ]} />
-                  </button>
-                </div>
-              </li>
-            `;
-          })}
-        </ul>
-      ` : html`
-        <div class="gruppe"><p class="leer-zeile">Noch keine Einträge. Mit dem Plus legst du den ersten an.</p></div>
+      ${gruppen.map((g) => html`
+        <section class="abschnitt" key=${g.titel}>
+          <div class="abschnitt-kopf"><h2>${g.titel}</h2><span>${g.liste.length}</span></div>
+          <ul class="gruppe">
+            ${g.liste.map((e) => html`
+              <${EintragZeile} key=${e.eintrag.id} ...${e} tag=${tag} onOeffnen=${() => setOffen({ id: e.eintrag.id })} />
+            `)}
+          </ul>
+        </section>
+      `)}
+      ${!liste.length && html`
+        <section class="abschnitt">
+          <div class="abschnitt-kopf"><h2>Einträge</h2></div>
+          <p class="leer-zeile">Noch keine Einträge. Mit dem Plus legst du den ersten an.</p>
+        </section>
       `}
 
       <button class="knopf-plus" type="button" aria-label=${`Eintrag in „${pool.name}“ anlegen`} onClick=${() => setOffen({ neu: true })}>
@@ -149,6 +159,51 @@ export function Pool({ teil }) {
       ${bearbeiten && html`<${PoolBlatt} pool=${pool} onSchliessen=${() => setBearbeiten(false)} />`}
       ${offen && html`<${EintragBlatt} pool=${pool} offen=${offen} onSchliessen=${() => setOffen(null)} />`}
     </div>
+  `;
+}
+
+// Ein Eintrag: Haken, Name, wann er dran ist und ein Balken, wie viel vom Abstand schon vorbei ist.
+// Ist er als Aufgabe eingeplant (aufgabe), steht rechts deren Tag. Abhaken erledigt sie mit.
+function EintragZeile({ eintrag, aufgabe, tag, onOeffnen }) {
+  const lage = pools.lage(eintrag, tag);
+  let wann = pools.wannText(eintrag, tag);
+  if (aufgabe) wann = aufgabe.plandatum ? `für ${tagImSatz(aufgabe.plandatum).replace(/^am /, '')}` : 'ohne Datum';
+
+  const erledigt = () => {
+    let zurueck;
+    if (aufgabe) {
+      aufgaben.erledige(aufgabe.id);
+      zurueck = () => aufgaben.oeffneWieder(aufgabe.id);
+    } else {
+      const vorher = pools.markiereErledigt(eintrag.id, tag);
+      zurueck = () => pools.setzeZurueck(eintrag.id, vorher);
+    }
+    melde(`„${eintrag.titel}“ erledigt, wieder dran: ${tagLesbar(store.hole(eintrag.id).naechsteFaelligkeit)}`, {
+      aktion: 'Rückgängig',
+      beiAktion: zurueck,
+    });
+  };
+
+  return html`
+    <li class="aufgabe" data-lang=${`poolEintrag:${eintrag.id}`}>
+      <div class="aufgabe-zeile">
+        <button class="haken" type="button" aria-pressed="false" aria-label=${`${eintrag.titel} als erledigt abhaken`} onClick=${erledigt}>
+          <span class="haken-kreis"></span>
+        </button>
+        <button class="aufgabe-haupt p-eintrag" type="button" onClick=${onOeffnen}>
+          <span class="p-paar">
+            <span class="aufgabe-titel">${eintrag.titel}</span>
+            <small class=${aufgabe ? '' : FARBE[lage]}>${wann}</small>
+          </span>
+          <${Angaben} teile=${[
+            pools.abstandText(eintrag),
+            eintrag.modus === 'fest' && 'fester Rhythmus',
+            eintrag.dauerMin && dauerLesbar(eintrag.dauerMin),
+          ]} />
+          <span class=${`p-balken ${FARBE[lage]}`}><i style=${`width:${Math.round(pools.anteilVorbei(eintrag, tag) * 100)}%`}></i></span>
+        </button>
+      </div>
+    </li>
   `;
 }
 

@@ -6,6 +6,7 @@
 // Danach löst das Anheben des Fingers keinen Tipp mehr aus.
 //
 // Was „Bearbeiten“ öffnet, melden die Bereiche mit registriere(typ, { bearbeiten }) an.
+// Weitere Möglichkeiten stehen darunter: { weitere: [{ wert, name, wenn(eintrag), tun(eintrag) }] }.
 // Bereiche mit eigenem Menü (zum Beispiel die Abschnitte im Tab „Heute“) geben { menue } an.
 
 import { html } from '../../bibliothek/preact-htm.js';
@@ -72,7 +73,7 @@ export async function zeigeMenue(typ, id, rest = []) {
 
   const optionen = [];
   if (angaben.bearbeiten) optionen.push({ wert: 'bearbeiten', name: 'Bearbeiten' });
-  (angaben.weitere || []).forEach((w) => { if (!w.wenn || w.wenn(eintrag, rest)) optionen.push({ wert: w.wert, name: w.name }); });
+  (angaben.weitere || []).forEach((w) => { if (!w.wenn || w.wenn(eintrag, rest)) optionen.push({ wert: w.wert, name: w.name, art: 'leise' }); });
   if (loeschen.NACH_TYP[typ]) optionen.push({ wert: 'loeschen', name: 'Löschen', art: 'gefahr' });
   if (!optionen.length) return;
 
