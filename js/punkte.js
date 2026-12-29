@@ -14,6 +14,9 @@
 // und dieser Zuschlag wächst mit jedem Level um 1 (50, 60, 71, 83, 96, 110, …).
 // Das Level sinkt nie: Das höchste erreichte Level steht in der Einstellung "level.erreicht",
 // zusammen mit der Nummer der Formel. Ändert sich die Formel, wird das Level neu bestimmt.
+//
+// Garten zurücksetzen: Der Zeitpunkt steht in derselben Einstellung ("ab"). Ereignisse, die davor entstanden sind,
+// zählen nicht mehr, bleiben aber liegen. So weiß der Abgleich, dass es für dieses Abgehakte schon EP gab.
 
 import * as store from './store.js';
 import * as habits from './habits.js';
@@ -23,14 +26,16 @@ const TYP = 'punkteEreignis';
 const EINSTELLUNG = 'level.erreicht';
 const FORMEL = 2; // 1: +10 EP je Level (nur Version 9.0.0), 2: wachsender Zuschlag
 
-export const EP = { aufgabe: 10, habit: 10, tagesroutine: 2 };
+// Seit 10.10.0 rund ein Drittel der früheren Werte (10, 10, 2 und 20, 50, 100, 300).
+// Jedes Ereignis behält die EP, mit denen es entstanden ist.
+export const EP = { aufgabe: 3, habit: 3, tagesroutine: 1 };
 
 // Streak-Meilensteine eines Habits (in seiner Zähleinheit: Tage, Wochen, Monate oder Male).
 export const MEILENSTEINE = [
-  { ab: 7, ep: 20 },
-  { ab: 30, ep: 50 },
-  { ab: 100, ep: 100 },
-  { ab: 365, ep: 300 },
+  { ab: 7, ep: 7 },
+  { ab: 30, ep: 17 },
+  { ab: 100, ep: 33 },
+  { ab: 365, ep: 100 },
 ];
 
 const ERSTER_AUFSTIEG = 50;
@@ -63,8 +68,10 @@ export function levelAus(punkte) {
   return level;
 }
 
+// Alle Ereignisse, die zählen: seit dem letzten Zurücksetzen, sonst alle.
 export function ereignisse() {
-  return store.liste(TYP);
+  const { ab = '' } = store.einstellung(EINSTELLUNG, null) || {};
+  return store.liste(TYP).filter((e) => e.erstelltAm > ab);
 }
 
 export function summe() {
@@ -183,7 +190,7 @@ export function gleicheAb() {
     const gewollt = soll();
     const vorhanden = new Map();
     const doppelt = [];
-    ereignisse().forEach((e) => {
+    store.liste(TYP).forEach((e) => {
       if (vorhanden.has(e.schluessel)) doppelt.push(e.id);
       else vorhanden.set(e.schluessel, e);
     });
@@ -208,7 +215,7 @@ export function gleicheAb() {
     const erreicht = levelAus(summe());
     const bisher = hoechstes();
     if (bisher === null || erreicht > bisher) {
-      store.setzeEinstellung(EINSTELLUNG, { formel: FORMEL, level: erreicht }).catch(() => {});
+      store.setzeEinstellung(EINSTELLUNG, { ...store.einstellung(EINSTELLUNG, null), formel: FORMEL, level: erreicht }).catch(() => {});
       if (bisher !== null) aufstiegMelder(erreicht);
     }
   } finally {
@@ -216,6 +223,15 @@ export function gleicheAb() {
     laeuft = false;
   }
   return geaendert;
+}
+
+// Der Garten beginnt wieder bei Level 1 mit 0 EP. Was bis jetzt abgehakt ist, zählt nicht mehr.
+// Gibt eine Funktion zurück, die den vorigen Stand wiederherstellt.
+export function setzeZurueck() {
+  gleicheAb(); // Alles bis jetzt Abgehakte hat damit sein Ereignis und kann später nicht neu dazukommen.
+  const vorher = store.einstellung(EINSTELLUNG, null);
+  store.setzeEinstellung(EINSTELLUNG, { formel: FORMEL, level: 1, ab: new Date().toISOString() }).catch(() => {});
+  return () => { store.setzeEinstellung(EINSTELLUNG, vorher).catch(() => {}); };
 }
 
 // Startet den laufenden Abgleich: einmal sofort, danach nach jeder Änderung am Bestand.

@@ -1,9 +1,9 @@
 // Tagesfortschritt für den Kopf des Tabs „Heute“ und die Ringe der Wochenleiste.
 //
 // Gezählt wird, was in den Bereichen Habits, Tagesroutinen und Aufgaben dieses Tages steht:
-//   Habits         – die an dem Tag anstehen oder erfüllt sind (wie die Zahl „1/3“ im Bereich).
+//   Habits         – die an dem Tag dran oder erledigt sind (habits.standAm, wie die Zahl „1/3“ im Bereich).
 //                    Ausgelassene, ruhende und nicht fällige zählen nicht, ebenso Habits vor
-//                    ihrem ersten Tag (habits.ersterTag, seit 10.1.0).
+//                    ihrem ersten Tag (seit 10.1.0) und offene „x-mal pro Woche oder Monat“ (seit 10.10.0).
 //   Tagesroutinen  – alle, die es an dem Tag schon gab (tagesroutinen.alleAm, seit 10.1.0),
 //                    erledigt sind die an dem Tag abgehakten.
 //   Aufgaben       – offene mit Plandatum an dem Tag und alle an dem Tag erledigten
@@ -22,12 +22,9 @@ export function fortschrittAm(tag) {
   let gesamt = 0;
 
   if (!layout.ausgeblendet('habits', tag)) {
-    habits.alle().forEach((habit) => {
-      if (habits.ersterTag(habit) > tag) return;
-      const lage = habits.lageAm(habit, tag);
-      if (lage === 'erledigt') { erledigt += 1; gesamt += 1; }
-      else if (lage === 'offen') gesamt += 1;
-    });
+    const stand = habits.standAm(tag);
+    erledigt += stand.erledigt;
+    gesamt += stand.gesamt;
   }
 
   if (!layout.ausgeblendet('tagesroutinen', tag)) {

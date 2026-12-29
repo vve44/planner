@@ -410,8 +410,7 @@ function HabitsAm({ tag, kommend = false, kopfLang }) {
     .map((habit) => ({ habit, lage: habits.lageAm(habit, tag) }))
     .filter(({ lage }) => lage !== 'frei' && lage !== 'ruht');
   const liste = [...sichtbar.filter((x) => x.lage === 'offen'), ...sichtbar.filter((x) => x.lage !== 'offen')];
-  const erledigt = sichtbar.filter((x) => x.lage === 'erledigt').length;
-  const zuTun = sichtbar.filter((x) => x.lage === 'offen' || x.lage === 'erledigt').length;
+  const stand = habits.standAm(tag);
 
   let leerText = tag === heute() ? 'Heute steht kein Habit an.' : 'An diesem Tag steht kein Habit an.';
   if (!alle.length) leerText = 'Gewohnheiten mit Streak und Statistik, zum Beispiel täglich lesen oder dreimal pro Woche Sport.';
@@ -422,7 +421,7 @@ function HabitsAm({ tag, kommend = false, kopfLang }) {
       <div class="abschnitt-kopf" data-lang=${kopfLang}>
         <h2>Habits</h2>
         <span class="kopf-rechts">
-          ${zuTun > 0 && html`<span>${erledigt}/${zuTun}</span>`}
+          ${stand.gesamt > 0 && html`<span>${stand.erledigt}/${stand.gesamt}</span>`}
           <button class="knopf-text" type="button" onClick=${() => geheZu('habits')}>${alle.length ? 'Alle' : 'Einrichten'}</button>
         </span>
       </div>

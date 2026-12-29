@@ -18,8 +18,8 @@ const ARTEN = [
 const HINWEISE = {
   taeglich: 'Die Streak zählt die Tage in Folge.',
   wochentage: 'Die Streak zählt die gewählten Tage in Folge. An den anderen Tagen ist nichts zu tun.',
-  proWoche: 'An welchen Tagen, entscheidest du. Die Streak zählt die Wochen, in denen du das Ziel erreichst.',
-  proMonat: 'An welchen Tagen, entscheidest du. Die Streak zählt die Monate, in denen du das Ziel erreichst.',
+  proWoche: 'An welchen Tagen, entscheidest du. Zum Tagesfortschritt zählt es nur, wenn du es abhakst. Die Streak zählt die Wochen, in denen du das Ziel erreichst.',
+  proMonat: 'An welchen Tagen, entscheidest du. Zum Tagesfortschritt zählt es nur, wenn du es abhakst. Die Streak zählt die Monate, in denen du das Ziel erreichst.',
   intervall: 'Das Habit ist so viele Tage nach dem letzten Mal wieder dran. Die Streak zählt, wie oft du den Abstand in Folge einhältst.',
 };
 

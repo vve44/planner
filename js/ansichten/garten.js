@@ -2,6 +2,8 @@
 // Dazu der kleine Garten mit Level-Zeile für den Kopf des Tabs „Heute“.
 
 import { html, useMemo, useState } from '../../bibliothek/preact-htm.js';
+import { Icon } from '../bausteine/icon.js';
+import { waehle, frage, melde } from '../bausteine/fenster.js';
 import { SeitenKopf } from '../bausteine/karten-teile.js';
 import { useDaten, geheZu } from '../haken.js';
 import * as punkte from '../punkte.js';
@@ -43,9 +45,28 @@ export function Garten({ zurueck }) {
   // Liegt der gewählte Tag nicht mehr in der Woche (nach Mitternacht), gilt wieder heute.
   const tag = woche.find((t) => t.datum === gewaehlt) || woche[TAGE - 1];
 
+  const mehr = async () => {
+    const wahl = await waehle({ titel: 'Garten', optionen: [{ wert: 'zuruecksetzen', name: 'Garten zurücksetzen', art: 'leise gefahr-text' }] });
+    if (wahl !== 'zuruecksetzen') return;
+    const ja = await frage({
+      titel: 'Garten zurücksetzen?',
+      text: 'Dein Garten beginnt wieder bei Level 1 mit 0 EP. Was du bis jetzt abgehakt hast, zählt dann nicht mehr. Aufgaben, Habits und Streaks bleiben, wie sie sind.',
+      ja: 'Zurücksetzen',
+      gefahr: true,
+    });
+    if (!ja) return;
+    const rueckgaengig = punkte.setzeZurueck();
+    setGewaehlt(null);
+    melde('Dein Garten beginnt von vorn.', { aktion: 'Rückgängig', beiAktion: rueckgaengig, dauer: 10000 });
+  };
+
   return html`
     <div class="seite karten">
-      <${SeitenKopf} titel="Garten" zurueck=${zurueck} angaben=${[`${zahl(s.punkte)} EP insgesamt`]} />
+      <${SeitenKopf} titel="Garten" zurueck=${zurueck} angaben=${[`${zahl(s.punkte)} EP insgesamt`]}>
+        ${(s.punkte > 0 || s.level > 1) && html`
+          <button class="kopf-zurueck" type="button" aria-label="Mehr: Garten zurücksetzen" onClick=${mehr}><${Icon} name="ellipsis" groesse=${20} /></button>
+        `}
+      <//>
 
       <section class="abschnitt g-karte">
         <div class="g-bild" dangerouslySetInnerHTML=${{ __html: bild }}></div>

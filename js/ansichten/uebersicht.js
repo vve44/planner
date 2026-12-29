@@ -125,10 +125,7 @@ function Paar({ name, wert }) {
 function HabitsKachel() {
   const tag = heute();
   const alle = habits.alle();
-  // Gezählt wird wie im Tab „Heute“: Was heute frei ist oder ruht, zählt nicht mit.
-  const lagen = alle.filter((h) => habits.ersterTag(h) <= tag).map((h) => habits.lageAm(h, tag));
-  const erledigt = lagen.filter((lage) => lage === 'erledigt').length;
-  const gesamt = erledigt + lagen.filter((lage) => lage === 'offen').length;
+  const { erledigt, gesamt } = habits.standAm(tag); // wie im Tab „Heute“
 
   // Streaks zählen je nach Habit Tage, Wochen, Monate oder Male. Verglichen wird ihre Dauer in Tagen.
   const tageJeSchritt = ({ frequenz: f }) => ({ proWoche: 7, proMonat: 30, intervall: f.n }[f.art] || 1);

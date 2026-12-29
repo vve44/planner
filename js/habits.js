@@ -323,6 +323,27 @@ export function lageAm(habit, tag = heute()) {
   return 'offen';
 }
 
+// „x-mal pro Woche“ und „x-mal pro Monat“ sind an keinem bestimmten Tag dran (außer siebenmal pro Woche).
+function ohneFestenTag({ frequenz: f }) {
+  return f.art === 'proMonat' || (f.art === 'proWoche' && f.anzahl < 7);
+}
+
+// Wie viele Habits an einem Tag zählen und wie viele davon erledigt sind: { erledigt, gesamt }.
+// Gilt für den Tagesfortschritt und für die Zahl „1/3“ im Tab „Heute“ und in der Übersicht.
+// Es zählen die erledigten und die offenen, die an diesem Tag dran sind. Habits ohne festen Tag zählen seit 10.10.0
+// nur, wenn sie erledigt sind. Sonst wären 100 Prozent an allen übrigen Tagen nicht zu erreichen.
+export function standAm(tag = heute()) {
+  let erledigt = 0;
+  let gesamt = 0;
+  alle().forEach((habit) => {
+    if (ersterTag(habit) > tag) return;
+    const lage = lageAm(habit, tag);
+    if (lage === 'erledigt') { erledigt += 1; gesamt += 1; }
+    else if (lage === 'offen' && !ohneFestenTag(habit)) gesamt += 1;
+  });
+  return { erledigt, gesamt };
+}
+
 // Was ein Tag in der Wochenansicht zeigt:
 //   'erledigt', 'teil' (Menge angefangen), 'ruhe' (ausgelassen, Pause, Urlaub),
 //   'offen' (heute dran), 'verpasst' (vergangen und nicht erledigt), 'kommt' (steht noch bevor),
